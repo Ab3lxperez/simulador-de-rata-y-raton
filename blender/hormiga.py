@@ -52,7 +52,7 @@ def aligera(v, f, tris):
 class Pila:                                   # acumula trozos en una sola malla
     def __init__(s): s.V, s.F, s.N, s.D, s.n = [], [], [], [], 0
     def mas(s, v, f, n, pieza, cod, clase):
-        v = np.asarray(v, np.float32); f = np.asarray(f, int); m = np.einsum('ij,ij->i', np.cross(v[f[:, 1]]-v[f[:, 0]], v[f[:, 2]]-v[f[:, 0]]), np.asarray(n)[f].sum(1)) < 0; f = f.copy(); f[m] = f[m][:, ::-1]
+        v = np.asarray(v, np.float32); f = np.asarray(f, int); m = np.einsum('ij,ij->i', np.cross(v[f[:, 1]]-v[f[:, 0]], v[f[:, 2]]-v[f[:, 0]]), np.asarray(n)[f].sum(1)) > 0; f = f.copy(); f[m] = f[m][:, ::-1]
         s.V.append(v); s.F.append(f+s.n); s.N.append(np.asarray(n, np.float32)); s.D.append(np.stack([np.full(len(v), pieza), np.broadcast_to(cod, len(v)), np.broadcast_to(clase, len(v))], 1).astype(np.float32)); s.n += len(v)
 def tubo(P, R, lados, plano=None):            # tubo de sección circular (o aplastada) a lo largo de P
     P = np.asarray(P, float); R = np.asarray(R, float); T = np.gradient(P, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True); up = np.array([0, 0, 1.]); V, N = [], []

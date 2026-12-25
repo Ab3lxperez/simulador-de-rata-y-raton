@@ -47,7 +47,7 @@ def aligera(v, f, tris):
 class Pila:
     def __init__(s): s.V, s.F, s.N, s.D, s.n = [], [], [], [], 0
     def mas(s, v, f, n, pieza, largo, clase):
-        v = np.asarray(v, np.float32); f = np.asarray(f, int); n = np.asarray(n, np.float32); m = np.einsum('ij,ij->i', np.cross(v[f[:, 1]]-v[f[:, 0]], v[f[:, 2]]-v[f[:, 0]]), n[f].sum(1)) < 0; f = f.copy(); f[m] = f[m][:, ::-1]
+        v = np.asarray(v, np.float32); f = np.asarray(f, int); n = np.asarray(n, np.float32); m = np.einsum('ij,ij->i', np.cross(v[f[:, 1]]-v[f[:, 0]], v[f[:, 2]]-v[f[:, 0]]), n[f].sum(1)) > 0; f = f.copy(); f[m] = f[m][:, ::-1]
         s.V.append(v); s.F.append(f+s.n); s.N.append(n); s.D.append(np.stack([np.full(len(v), pieza), np.broadcast_to(largo, len(v)), np.broadcast_to(clase, len(v))], 1).astype(np.float32)); s.n += len(v)
     def sdf(s, f, lo, hi, h, tris, pieza, clase):
         lo, hi = np.array(lo), np.array(hi); n = np.ceil((hi-lo)/h).astype(int)+1; ax = [lo[i]+h*np.arange(n[i]) for i in range(3)]; P = np.stack(np.meshgrid(*ax, indexing='ij'), -1).astype(np.float32)

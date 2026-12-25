@@ -4,13 +4,29 @@ Simulador de vida en 3D de una rata y un ratón que conviven en un terrario. Se 
 
 ![Render en Blender](blender/render_blender.png)
 
+## Cámara
+
+Botón izquierdo para girar, ruedita para acercar y **ruedita pulsada para desplazarse**: el punto del suelo agarrado se queda bajo el cursor. En pantallas táctiles, dos dedos. «Ver todo el terrario» vuelve a la vista general.
+
 ## Familia
 
-Hay una pareja de ratas (Lola y Bruno) y otra de ratones (Nina y Milo). Si están bien alimentados se cortejan, la gestación dura un día del terrario y nacen de una a cuatro crías sin pelo y con los ojos cerrados. La madre las amamanta en el nido; en unos cuatro días son adultas. El pelaje se hereda con dos genes recesivos (negro y albino) más el tono y la calidez. Caben seis individuos por especie y las crías adultas se pueden dar en adopción. Todo está en `web/familia.js` y `web/main.js`.
+Hay una pareja de ratas (Lola y Bruno) y otra de ratones (Nina y Milo). Si están bien alimentados se cortejan (persecución, olfateo, monta breve y aseo), la gestación dura un día del terrario y nacen de una a cuatro crías sin pelo y con los ojos cerrados. La madre las amamanta en el nido; en unos cuatro días son adultas. El pelaje se hereda con dos genes recesivos (negro y albino) más el tono y la calidez. No hay límite de individuos.
+
+- **Sobrepoblación y peleas.** A partir de seis por especie sube el agobio: hay más peleas, heridas y menos crías. Llegan forasteros a disputar el sitio.
+- **Peso.** Sobrealimentados engordan hasta la obesidad, que los frena y les quita salud; sin comida adelgazan hasta los huesos.
+- **Muerte.** Mueren de vejez, hambre, heridas, picaduras o veneno. Si se extingue una especie se puede traer otra pareja. Todo está en `web/vida.js`.
+
+## Descomposición
+
+`web/restos.js` integra el proceso en horas equivalentes, según tamaño, grasa y temperatura: livideces y rigidez, gas que hincha el vientre, purga de líquido por la boca, rotura (hacia las 23 h), moscas, huevos y larvas, colapso, pérdida del pelo, piel seca y huesos. El líquido es una película fina sobre una rejilla de 60×60 que fluye, se infiltra por capilaridad y se evapora. Es una aproximación, y el tiempo está comprimido: unos seis días del terrario en lugar de semanas.
 
 ## Hormigas bravas
 
-En la bandeja se eligen 1, 10, 50 o 100 y se lanzan tocando el terreno (hasta 200). Su conducta depende de cuántas sean: hasta 10 exploran, comen y casi no molestan; con 30 excavan un hormiguero, guardan la comida robada y con ella reponen bajas; con 70 salen en tropa a por un roedor. Los roedores huyen, se las sacuden y a veces se las comen. Las crías y los refugios se respetan y las picaduras no llegan a matar. Tocando una hormiga la cámara la sigue de cerca. Todo está en `web/hormigas.js`; el modelo, en `blender/hormiga.py`.
+Se lanzan de 1 a 500 por toque, sin tope. Su conducta depende de cuántas sean: hasta 10 exploran y casi no molestan; con 30 excavan un hormiguero y almacenan comida; con 70 salen en tropa y pueden matar. Siempre hay una reina entre las lanzadas: pone huevos que pasan a larva, pupa y obrera mientras haya comida. Si muere, la colonia deja de crecer. Está en `web/hormigas.js`; el modelo, en `blender/hormiga.py`.
+
+## Escolopendra gigante
+
+Se suelta de cría (unos 6 cm) y crece mudando la piel, que deja en el suelo, hasta pasar de los 30 cm. De día se esconde; de noche caza: bichitos y hormigas de pequeña, crías y ratones después, y ratas de adulta. Se enrolla en la presa, la sujeta con las patas y le inyecta veneno. Los roedores huyen, pero una rata adulta puede plantarle cara y matarla. Está en `web/escolopendra.js`; el modelo, en `blender/escolopendra.py`.
 
 ## Abrirlo
 
@@ -38,5 +54,7 @@ pip install bpy numpy scipy scikit-image
 python blender/roedores.py web --solo rata
 python blender/roedores.py web --solo raton
 python blender/hormiga.py web
+python blender/escolopendra.py web
+python blender/huesos.py web
 python blender/roedores.py blender --render   # roedores.blend y render.png
 ```
