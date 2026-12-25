@@ -62,7 +62,7 @@ async function init() {
   Fis = crearFisica(W); const venas = veinTexture(); kits = { rata: { gltf: g1, tex: { pelt: T.ratfur, skin: T.skin, tail: T.tail, strand, venas } }, raton: { gltf: g2, tex: { pelt: T.mousefur, skin: T.skin, tail: T.tail, strand, venas } } };
   horm = crearHormigas({ scene, gltf: g3, W, Fis, foods, carne: () => vida.muertos.map(a => a.carne).filter(Boolean), list, remove, log: s => log(s), color: CRUMB, art, chillido: a => squeak(a, .7) });
   restos = crearRestos({ scene, gltf: g4, Fis });
-  vida = crearVida({ restos, carrona, alIrse: a => { if (follow === a) setFollow(null); }, A, list, scene, go, pose, wait, face, interrupt, squeak, log: s => log(s), spawn, crecer, refrescar, store, freeSpot, crumb, foods, Fis, crias, adulto, nido, parientes, alMorir: () => { } });
+  vida = crearVida({ reloj: () => clock, restos, carrona, alIrse: a => { if (follow === a) setFollow(null); }, A, list, scene, go, pose, wait, face, interrupt, squeak, log: s => log(s), spawn, crecer, refrescar, store, freeSpot, crumb, foods, Fis, crias, adulto, nido, parientes, alMorir: () => { } });
   for (const f of Object.values(FUNDADORES)) spawn(f);
   home(); detail(alto); restore(); buildUI(); $('carga').remove(); document.body.classList.add('lista'); renderer.setAnimationLoop(frame);
   for (const [id, x, z] of born ? [] : [['pienso', .3, .4], ['pipas', 2.0, 2.4]]) drop(FOODS.find(f => f.id === id), x, z, .4);

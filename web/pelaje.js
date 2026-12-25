@@ -26,7 +26,7 @@ export function strandVolume(N = 72, cells = 18) {
 
 const VERT_PARS = `
 attribute vec3 _mask; attribute vec3 _comb;
-uniform float uBreath, uFat, uS, uTime, uLen, uShells, uSub; uniform vec3 uIner; uniform vec4 uMusc;
+uniform float uGas; uniform float uBreath, uFat, uS, uTime, uLen, uShells, uSub; uniform vec3 uIner; uniform vec4 uMusc;
 varying vec3 vRest, vMask, vRestN; varying float vT; varying vec3 vHair;
 vec3 cuerpo(vec3 p, vec3 n){                       // respiración y peso
   float z = p.z/uS, y = p.y/uS;
@@ -42,7 +42,7 @@ vec3 cuerpo(vec3 p, vec3 n){                       // respiración y peso
   float cuello = exp(-pow((z-.44)/.17, 2.))*smoothstep(.95, .55, y), grupa = exp(-pow((z+.62)/.24, 2.))*smoothstep(.10, .35, y), baja = panza*smoothstep(.60, .30, y);
   float ijar = lado*exp(-pow((z+.30)/.20, 2.)-pow((y-.56)/.20, 2.)), cost = lado*exp(-pow((z-.07)/.20, 2.)-pow((y-.62)/.17, 2.))*(.5+.5*sin(z*95.+y*14.)), esp = smoothstep(.055, .0, abs(q.x))*smoothstep(.70, .84, y)*(.7+.3*sin(z*70.))*exp(-pow((z+.15)/.50, 2.)), cad = exp(-dot((vec3(abs(q.x),q.yz)-vec3(.15,.80,-.46))/vec3(.06,.07,.09), (vec3(abs(q.x),q.yz)-vec3(.15,.80,-.46))/vec3(.06,.07,.09)));
   float hueso = -fl*(panza*.085+lomo*.060+lado*.026+ijar*.115+mus*.095+hom*.040+cuello*.050)+fl*(cost*.024+esp*.055+cad*.055);
-  return n*uS*(uBreath*lomo*.016 + torso*(go*(panza*.10+lomo*.035) + ex*(grupa*.055+cuello*.060+hom*.020-mus*.030) + hueso) + ten*.030 + bamb*(1.+go)) - vec3(0., min(ex*baja*.055, max(0., y-.10)*.5)*uS, 0.);
+  return n*uS*(uBreath*lomo*.016 + torso*uGas*(panza*.150+lomo*.050+hom*.030+mus*.030+cuello*.035) + torso*(go*(panza*.10+lomo*.035) + ex*(grupa*.055+cuello*.060+hom*.020-mus*.030) + hueso) + ten*.030 + bamb*(1.+go)) - vec3(0., min(ex*baja*.055, max(0., y-.10)*.5)*uS, 0.);
 }`;
 const PELT = `
 uniform sampler2D uPelt; uniform vec3 uBelly; uniform float uS; uniform vec4 uCapa, uOjo; uniform float uHerida, uCana;     // negro, albino, tono, calidez
@@ -66,18 +66,20 @@ vec3 pelt(vec3 r){                                 // despliega la foto como una
 }`;
 
 export function makeMaterials(tex, S, look) {
-  const U = { uBreath: { value: 0 }, uFat: { value: 0 }, uHerida: { value: 0 }, uCana: { value: 0 }, uPudre: { value: new THREE.Vector4() }, uS: { value: S.scale }, uTime: { value: 0 }, uLen: { value: S.fur * S.scale }, uSub: { value: 1 }, uFot: { value: 0 }, uOjo: { value: new THREE.Vector4(1, 9, 9, .05) },
+  const U = { uBreath: { value: 0 }, uFat: { value: 0 }, uHerida: { value: 0 }, uCana: { value: 0 }, uPudre: { value: new THREE.Vector4() }, uCad: { value: new THREE.Vector4() }, uGas: { value: 0 }, uS: { value: S.scale }, uTime: { value: 0 }, uLen: { value: S.fur * S.scale }, uSub: { value: 1 }, uFot: { value: 0 }, uOjo: { value: new THREE.Vector4(1, 9, 9, .05) },
     uShells: { value: 24 }, uPelt: { value: tex.pelt }, uBelly: { value: new THREE.Color(look.belly) }, uStrand: { value: tex.strand },
     uFreq: { value: look.freq }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSkin: { value: tex.skin }, uGain: { value: look.gain }, uIner: { value: new THREE.Vector3() }, uMusc: { value: new THREE.Vector4() }, uCapa: { value: new THREE.Vector4(0, 0, 1, .5) }, uPelaje: { value: 1 },
     uWid: { value: .0021 * S.scale }, uPix: { value: .001 }, uWhisk: { value: 0 } };
   U.uVenas = { value: tex.venas };
   // descomposición: el pelo se cae a mechones, la piel verdea, se oscurece, se seca y se abre
   const pudre = (s, pelo) => { s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 vPd;\nvoid main() {\n vPd = position;');
-    s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vPd; uniform vec4 uPudre; float hPd(vec3 p){ return fract(sin(dot(p, vec3(12.99,78.23,37.72)))*43758.55); }
+    s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vPd; uniform vec4 uPudre, uCad; float hPd(vec3 p){ return fract(sin(dot(p, vec3(12.99,78.23,37.72)))*43758.55); }
       float nPd(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(mix(hPd(i),hPd(i+vec3(1,0,0)),f.x),mix(hPd(i+vec3(0,1,0)),hPd(i+vec3(1,1,0)),f.x),f.y),mix(mix(hPd(i+vec3(0,0,1)),hPd(i+vec3(1,0,1)),f.x),mix(hPd(i+vec3(0,1,1)),hPd(i+vec3(1,1,1)),f.x),f.y),f.z); }
-      void main() { float nP = 0.; if (uPudre.x+uPudre.z > 0.) { vec3 pp = vPd/${S.scale.toFixed(3)}; nP = nPd(pp*7.)*.62+nPd(pp*21.)*.26+${pelo ? 'hPd(floor(pp*160.))' : 'nPd(pp*60.)'}*.12; if (nP*.86+.02 < ${pelo ? 'uPudre.x' : 'uPudre.y'}) discard; }`)
-      .replace('#include <dithering_fragment>', `#include <dithering_fragment>
-        if (uPudre.z > 0.) { vec3 g = gl_FragColor.rgb; float l = dot(g, vec3(.3,.6,.1)), w = smoothstep(.25, .75, nP); g = mix(g, l*${pelo ? 'vec3(.80,.80,.62)' : 'vec3(.80,.92,.52)'}, uPudre.z*${pelo ? '.45' : '(.45+.45*w)'}); g = mix(g, l*${pelo ? 'vec3(.72,.60,.46)' : 'vec3(.70,.43,.24)*(.45+.75*w)'}, uPudre.w*${pelo ? '.6' : '.92'}); ${pelo ? '' : 'g *= mix(1., .35, smoothstep(.10, .0, nP*.86+.02-uPudre.y)*step(.01, uPudre.y));'} gl_FragColor.rgb = g; }`); };
+      void main() { float nP = 0.; if (uCad.x+uPudre.z > 0.) { vec3 pp = vPd/${S.scale.toFixed(3)}; nP = nPd(pp*7.)*.62+nPd(pp*21.)*.26+${pelo ? 'hPd(floor(pp*160.))' : 'nPd(pp*60.)'}*.12; if (nP*.86+.02 < ${pelo ? 'uPudre.x' : 'uPudre.y'}) discard; }`)
+      .replace('#include <lights_physical_fragment>', 'roughnessFactor = mix(roughnessFactor, .16, uCad.z*.85*smoothstep(.30, .60, nP));\n#include <lights_physical_fragment>').replace('#include <dithering_fragment>', `#include <dithering_fragment>
+        if (uCad.x+uPudre.z > 0.) { vec3 g = gl_FragColor.rgb; float bajo = smoothstep(-.10, .22, vPd.x*uCad.w/${S.scale.toFixed(3)});
+          ${pelo ? 'g *= 1.-.45*uCad.z*smoothstep(.35, .65, nP+.25*bajo);' : `{ float lg = dot(g, vec3(.3,.6,.1)); g = mix(g, mix(lg*vec3(1.08,1.02,.90), lg*vec3(.86,.42,.62), bajo), uCad.x*.75);      /* livideces: la sangre baja, lo alto palidece */
+            float v1 = abs(nPd(vPd/${S.scale.toFixed(3)}*13.)-.5), v2 = abs(nPd(vPd/${S.scale.toFixed(3)}*29.+7.)-.5), red = max(smoothstep(.055, .0, v1), .6*smoothstep(.06, .0, v2)); g = mix(g, lg*vec3(.40,.50,.36), red*uCad.y*.8); g *= 1.-.30*uCad.z; }`} float l = dot(g, vec3(.3,.6,.1)), w = smoothstep(.25, .75, nP); g = mix(g, l*${pelo ? 'vec3(.80,.80,.62)' : 'vec3(.80,.92,.52)'}, uPudre.z*${pelo ? '.45' : '(.45+.45*w)'}); g = mix(g, l*${pelo ? 'vec3(.72,.60,.46)' : 'vec3(.70,.43,.24)*(.45+.75*w)'}, uPudre.w*${pelo ? '.6' : '.92'}); ${pelo ? '' : 'g *= mix(1., .35, smoothstep(.10, .0, nP*.86+.02-uPudre.y)*step(.01, uPudre.y));'} gl_FragColor.rgb = g; }`); };
   const inject = (m, v, f) => { m.onBeforeCompile = s => { Object.assign(s.uniforms, U); v && (s.vertexShader = v(s.vertexShader)); f && (s.fragmentShader = f(s.fragmentShader)); if (m.name !== 'ojo') pudre(s, /hebra|guarda|pelo|capa|bigote/.test(m.name)); }; m.customProgramCacheKey = () => m.name; return m; };
   // Dispersión en la fibra (Marschner simplificado): R = brillo blanco, TRT = brillo teñido, TT = luz que atraviesa a contraluz
   const HAIR_SPEC = `

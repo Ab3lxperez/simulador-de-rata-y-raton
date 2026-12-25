@@ -93,7 +93,7 @@ export class Animal {
       if (l.swing) { const lead = freq ? v * duty / freq * .5 : 0, e = l.swing * l.swing * (3 - 2 * l.swing); home.x += fx * lead; home.z += fz * lead; l.w.lerpVectors(l.from, home, e); if (l.swing > .97) l.w.copy(home); l.aire = true; } else if (l.aire) { l.aire = false; this.huella?.(l.w.x, l.w.z); }
       l.lift = Math.sin(Math.PI * l.swing) * s * (.08 + .10 * run);
     }
-    if (this.muerta) { this.roll = Math.min(1, (this.roll || 0) + dt / 1.1); for (const l of this.legs) { const arr = l.x * this.lado > 0; l.swing = 0; l.lift = 0; tH.copy(l.home); tH.x += l.x * s * (arr ? -.20 : -.02); tH.y = 0; tH.z += s * (l.k === 'leg' ? -.10 : .08) * (arr ? 1 : .5); this.toWorld(tH, l.w); l.alt = this.pos.y; } }
+    if (this.muerta) { this.roll = Math.min(1, (this.roll || 0) + dt / 1.1); for (const l of this.legs) { const arr = l.x * this.lado > 0; l.swing = 0; l.lift = 0; tH.copy(l.home); tH.x += l.x * s * (arr ? -.20 : -.02); const tieso = (this.rigor || 0) * .55 + (this.gas || 0) * .8; tH.y = 0; tH.z += s * (l.k === 'leg' ? -.10 : .08) * (arr ? 1 : .5) * (1 + 1.4 * tieso); this.toWorld(tH, l.w); l.alt = this.pos.y; } }
     // --- tronco
     const w = this.phase * Math.PI * 2, amp = clamp(v / sw, 0, 1), br = Math.sin(t * (c.curl > .5 ? 5 : 11 + 6 * run)), S = Math.max(c.sit, c.groom * .92), g = this.gallop;
     const hip = this.hips; hip.b.position.copy(hip.rest);
