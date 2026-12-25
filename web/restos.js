@@ -83,7 +83,7 @@ export function crearRestos({ scene, gltf, Fis }) {
   }
   const centro = (a, o) => { const e = a.esf?.[1]; return e ? o.set(e.wx, e.wy, e.wz) : o.copy(a.pos); };
   function vuela(m, a, dt) {
-    m.t -= dt; if (m.e === 'vuela') { if (m.t < 0) { m.t = rnd(.25, .8); m.n = (m.n || 0) + 1; const c = centro(a, t2); m.o = V(c.x + rnd(-1, 1) * 1.1, c.y + rnd(.2, 1.3), c.z + rnd(-1, 1) * 1.1); if (m.n > 5 && Math.random() < .5) { m.n = 0; const e = a.esf[Math.random() * 5 | 0], d = V(rnd(-1, 1), rnd(.5, 1.5), rnd(-1, 1)).normalize(); m.o = V(e.wx, e.wy, e.wz).addScaledVector(d, e.r * 1.02 + .018); m.up = d; m.e = 'baja'; m.t = 2; } } }
+    m.t -= dt; if (m.e === 'vuela') { if (m.t < 0 || !m.o) { m.t = rnd(.25, .8); m.n = (m.n || 0) + 1; const c = centro(a, t2); m.o = V(c.x + rnd(-1, 1) * 1.1, c.y + rnd(.2, 1.3), c.z + rnd(-1, 1) * 1.1); if (m.n > 5 && Math.random() < .5) { m.n = 0; const e = a.esf[Math.random() * 5 | 0], d = V(rnd(-1, 1), rnd(.5, 1.5), rnd(-1, 1)).normalize(); m.o = V(e.wx, e.wy, e.wz).addScaledVector(d, e.r * 1.02 + .018); m.up = d; m.e = 'baja'; m.t = 2; } } }
     if (m.e === 'vuela' || m.e === 'baja') { t2.copy(m.o).sub(m.p); const l = t2.length(); t2.multiplyScalar((m.e === 'baja' ? Math.min(3, l * 7) : 2.6) / Math.max(l, .05)); m.v.lerp(t2, 1 - Math.exp(-7 * dt)); m.p.addScaledVector(m.v, dt); m.p.y = Math.max(m.p.y, .05); if (m.v.x * m.v.x + m.v.z * m.v.z > .02) m.yaw = Math.atan2(m.v.x, m.v.z); if (m.e === 'baja' && (l < .03 || m.t < 0)) { m.p.copy(m.o); m.e = 'posa'; m.t = rnd(3, 11); } }
     else { m.g = (m.g ?? 1) - dt; if (m.g < 0) { m.g = rnd(.5, 2); m.yaw += rnd(-1.4, 1.4); } if (m.t < 0) { m.e = 'vuela'; m.v.set(0, 1.5, 0); m.t = 0; m.n = 0; } }
   }

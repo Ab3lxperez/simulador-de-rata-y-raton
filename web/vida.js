@@ -31,7 +31,7 @@ export function crearVida(X) {
   }
   function retira(a) { const i = muertos.indexOf(a); if (i >= 0) muertos.splice(i, 1); scene.remove(a.group); restos.quita(a); if (a.carne) { a.carne.gone = true; a.carne = null; } X.alIrse(a); a.libera(); }
   function revisa() { for (const a of list()) { const n = a.n; if (n.salud <= 0) morir(a, a.veneno > 0 ? 'veneno' : a.picado > 0 ? 'hormigas' : a.golpe ? 'pelea' : n.agua < 8 ? 'sed' : 'hambre'); else if (a.dias > a.dura && (!Fis.zona(a.pos.x, a.pos.z) && !a.free || a.dias > a.dura + 1) && !a.gest && !crias(a).length) morir(a, a.obeso > .5 ? 'obesidad' : 'vejez'); } }
-  function cadaveres(dt, h) { for (const a of [...muertos]) { if (a.refugio) { a.horas += h; if (a.horas > 5) { if (!a.hunde) anota(a.kind, `La familia entierra a ${a.name} bajo el serrín del refugio.`); a.hunde = (a.hunde || 0) + dt * .10 * a.sw; if (a.hunde > .95 * a.sw) retira(a); } continue; }
+  function cadaveres(dt, h) { for (const a of [...muertos]) { if (!a.esf) continue; if (a.refugio) { a.horas += h; if (a.horas > 5) { if (!a.hunde) anota(a.kind, `La familia entierra a ${a.name} bajo el serrín del refugio.`); a.hunde = (a.hunde || 0) + dt * .10 * a.sw; if (a.hunde > .95 * a.sw) retira(a); } continue; }
     const f0 = fase(a); if (!a.carne && a.horas > 2 && a.horas < 60) a.carne = carrona(a); if (a.carne && a.horas > 66) { a.carne.gone = true; a.carne = null; } if (restos.paso(a, h, dt, X.reloj())) { log(`De ${a.name} ya no queda nada: ha vuelto al suelo.`); retira(a); } else if (f0 !== fase(a)) log(`${a.name}: ${fase(a)}.`); } }
 
   // ---------- población ----------

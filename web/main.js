@@ -308,7 +308,7 @@ function live(a, h) {
 const sv = new THREE.Vector3(), tv = new THREE.Vector3(), clk = new THREE.Clock(); let acc = 0, frames = 0, tuned = 0, uiT = 0, saveT = 0;
 const MOT = { 0: 0, 1: 1, 4: 1.7, 12: 3 };
 function step(real) {
-  const mot = MOT[speed]; if (!mot) return; const h = real * speed / 60; clock = (clock + h) % 24; day = W.sky(clock); const total = real * mot, N = Math.ceil(total / .025), dt = total / N; scene.updateMatrixWorld(); cam.updateMatrixWorld(); sv.copy(W.sun.position).normalize().transformDirection(cam.matrixWorldInverse);
+  const mot = MOT[speed]; if (!mot || !(real > 0)) return; const h = real * speed / 60; clock = (clock + h) % 24; day = W.sky(clock); const total = real * mot, N = Math.ceil(total / .025), dt = total / N; scene.updateMatrixWorld(); cam.updateMatrixWorld(); sv.copy(W.sun.position).normalize().transformDirection(cam.matrixWorldInverse);
   for (let i = 0; i < N; i++) { physFood(dt); if (horm.n || horm.cria.length) horm.paso(dt); if (esco.n || esco.mudas.length) esco.paso(dt, h / N);
     for (const a of list()) {
       if (a.kind === 'raton' && !a.asleep && !a.free && a.stress < .3 && a.n.salud > 6 && !a.act?.fl && a.rival.speed > 2 && dist(a.pos, a.rival.pos) < 1.9 && rnd(0, 1) < dt * 5 * (1 - a.trust / 110)) { const g = flee(a); g.fl = 1; interrupt(a, g); }
@@ -324,15 +324,17 @@ function step(real) {
     } }
   for (const a of list()) live(a, h); vida.revisa(); vida.cadaveres(total, h); vida.llegadas(h); W.polvo(performance.now() / 1000, day);
 }
+// un fallo en un animal o en la interfaz se anota, pero nunca detiene la imagen
+const fallos = new Set(), intenta = (f, x) => { try { f(x); } catch (e) { if (!fallos.has(e.message) && fallos.size < 20) { fallos.add(e.message); console.error(e); } } };
 function frame() {
-  const real = Math.min(clk.getDelta(), .08); step(real);
+  const real = Math.min(clk.getDelta(), .08); intenta(step, real);
   if (follow) { tv.copy(follow.pos).setY(follow.pos.y + .42 * follow.sw).sub(orbit.target).multiplyScalar(1 - Math.exp(-4 * real)); orbit.target.add(tv); cam.position.add(tv); }
   if (lupa) { if (lupa.muerta || lupa.fuera || lupa.est === 'dentro') lupa = lupa.largo ? esco.lista[0] || null : otraHormiga(); if (!lupa) setFollow(null); else { tv.copy(lupa.pos).addScaledVector(lupa.up, .1 * lupa.L).sub(orbit.target).multiplyScalar(1 - Math.exp(-7 * real)); orbit.target.add(tv); cam.position.add(tv); } }
   if (desliza.id === null && desliza.v.lengthSq() > 1e-4) { traslada(desliza.v.x * real, desliza.v.z * real); desliza.v.multiplyScalar(Math.exp(-6 * real)); }
   if (lupa) { cam.position.z = Math.max(cam.position.z, -5.2); cam.position.x = clamp(cam.position.x, -8.1, 8.1); }
   orbit.target.set(clamp(orbit.target.x, -8.2, 8.2), clamp(orbit.target.y, orbit.minDistance < 1 ? -.02 : .1, 2), clamp(orbit.target.z, -5.4, 5.4)); orbit.update(); cam.position.y = Math.max(cam.position.y, lupa ? .06 : .12); draw();
   acc += real; frames++; if (acc > 2.5) { const fps = frames / acc; acc = frames = 0; if (!document.hidden) afinar(fps); }
-  if ((uiT += real) > .25) { uiT = 0; paint(); } if ((saveT += real) > 5) { saveT = 0; store(); }
+  if ((uiT += real) > .25) { uiT = 0; intenta(paint); } if ((saveT += real) > 5) { saveT = 0; store(); }
 }
 
 // La imagen sale siempre a la resolución nativa; lo que se ajusta es a cuánta se dibuja la escena antes de reconstruirla.
