@@ -3,3 +3,9 @@ Descarga **Rata-y-Raton-Instalador.exe** y ábrelo. Se instala solo, crea un acc
 - Windows 10 u 11 de 64 bits. Mejor con tarjeta gráfica dedicada.
 - El instalador no lleva firma de pago, así que Windows puede avisar con «Windows protegió su PC»: pulsa **Más información** y después **Ejecutar de todas formas**.
 - F11: pantalla completa.
+
+Novedades de la 1.1.0:
+- Hormona de crecimiento en tres dosis.
+- Los mordiscos arrancan trozos de verdad.
+- Jaula con cuatro veces más superficie.
+- Las escolopendras cazan también de día.

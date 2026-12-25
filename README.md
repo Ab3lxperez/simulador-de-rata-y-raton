@@ -6,7 +6,7 @@ Simulador de vida en 3D de una rata y un ratón que conviven en un terrario. Se 
 
 ## Terrario
 
-Mide 16,8 × 11,2 unidades (una unidad son unos 11 cm). El tamaño es `HALF` y las piedras `PIEDRAS`, en `web/mundo.js`; al cambiarlo hay que ajustar también los topes de posición de `main.js`, `hormigas.js` y `escolopendra.js`.
+Mide 16,8 × 11,2 unidades (una unidad son unos 11 cm). El tamaño es `HALF` y las piedras `PIEDRAS`, en `web/mundo.js`; al cambiarlo hay que ajustar también los topes de posición de `main.js`, `hormigas.js`, `escolopendra.js`, `hormona.js` y `mordiscos.js`.
 
 ## Cámara
 
@@ -16,7 +16,7 @@ Botón izquierdo para girar, ruedita para acercar y **ruedita pulsada para despl
 
 Hay una pareja de ratas (Lola y Bruno) y otra de ratones (Nina y Milo). Si están bien alimentados se cortejan (persecución, olfateo, monta breve y aseo), la gestación dura un día del terrario y nacen de una a cuatro crías sin pelo y con los ojos cerrados. La madre las amamanta en el nido; en unos cuatro días son adultas. El pelaje se hereda con dos genes recesivos (negro y albino) más el tono y la calidez. No hay límite de individuos.
 
-- **Sobrepoblación y peleas.** A partir de seis por especie sube el agobio: hay más peleas, heridas y menos crías. Llegan forasteros a disputar el sitio.
+- **Sobrepoblación y peleas.** A partir de catorce por especie sube el agobio: hay más peleas, heridas y menos crías. Llegan forasteros a disputar el sitio.
 - **Peso.** Sobrealimentados engordan hasta la obesidad, que los frena y les quita salud; sin comida adelgazan hasta los huesos.
 - **Muerte.** Mueren de vejez, hambre, heridas, picaduras o veneno. Los nombres y avisos de los muertos desaparecen de la ficha. Si se extingue una especie se puede añadir una parejita joven, que crece y cría. Todo está en `web/vida.js`.
 
@@ -31,6 +31,14 @@ Se lanzan de 1 a 500 por toque, sin tope. Su conducta depende de cuántas sean: 
 ## Escolopendra gigante
 
 Se suelta de cría (6 cm), joven (17 cm) o adulta (31 cm). Crece mudando la piel, que deja en el suelo, hasta pasar de los 30 cm. Las crías se esconden de día; las medianas y adultas cazan a cualquier hora mientras tengan hambre. Comen bichitos y hormigas de pequeña, crías y ratones después, y ratas de adulta. Se enrolla en la presa, la sujeta con las patas y le inyecta veneno. Los roedores huyen, pero una rata adulta puede plantarle cara y matarla. Está en `web/escolopendra.js`; el modelo, en `blender/escolopendra.py`.
+
+## Hormona de crecimiento
+
+Una jeringuilla con tres dosis: leve (×1,35), fuerte (×1,9) y extra fuerte (×2,7). El animal crece en unos 40 segundos a velocidad 1×, y las crías además maduran. Las dosis se acumulan hasta el máximo que cabe en el terrario. Los gigantes pasan más hambre mientras crecen, envejecen antes y ya no caben en su refugio.
+
+## Mordiscos
+
+Cada bocado se resta de la comida de verdad: queda el hueco con la pulpa, que se oscurece al aire. Las hormigas se llevan el trozo que arrancan. Está en `mordiscos.js`.
 
 ## Instalarlo en Windows
 
@@ -52,7 +60,7 @@ Se dibuja siempre con la calidad máxima (pelo hebra a hebra y efectos de cámar
 
 ## Contenido
 
-- `web/`: el simulador. `main.js` (conducta, necesidades e interfaz), `animal.js` (animación procedural), `pelaje.js` (sombreadores del pelo y la piel), `hebras.js` (pelo hebra a hebra), `ojos.js` (iris, párpados y venas), `camara.js` (oclusión, sombras de contacto y profundidad de campo), `mundo.js` (terrario y alimentos), `detalle.js` (corteza, barro y serrín), `fisica.js` (contactos), `familia.js` (genética y nombres), `vida.js` (peleas, peso y muerte), `restos.js` (descomposición), `hormigas.js` y `escolopendra.js`.
+- `web/`: el simulador. `main.js` (conducta, necesidades e interfaz), `animal.js` (animación procedural), `pelaje.js` (sombreadores del pelo y la piel), `hebras.js` (pelo hebra a hebra), `ojos.js` (iris, párpados y venas), `camara.js` (oclusión, sombras de contacto y profundidad de campo), `mundo.js` (terrario y alimentos), `detalle.js` (corteza, barro y serrín), `fisica.js` (contactos), `familia.js` (genética y nombres), `vida.js` (peleas, peso y muerte), `restos.js` (descomposición), `hormigas.js`, `escolopendra.js`, `hormona.js` y `mordiscos.js`.
 - `web/luz/`: HDRI «apartment» de Poly Haven (CC0), tomado de `@pmndrs/assets`.
 - `blender/`: `roedores.py` genera los modelos con código; `roedores.blend` es la escena editable.
 - `texturas_originales/`: imágenes de Higgsfield a 2K. `web/tex/` contiene las versiones de 1024 px.

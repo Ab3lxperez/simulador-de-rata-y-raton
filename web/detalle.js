@@ -3,9 +3,9 @@ import * as THREE from 'three';
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 // Sombras con penumbra variable: nítidas junto al contacto y difusas con la distancia (solo el sol proyecta sombra)
-const L_X = 15, L_Y = 13, L_Z = 29, ANG = .075;
+const L_Z = 64, ANG = .075;
 THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace(/#elif defined\( SHADOWMAP_TYPE_PCF_SOFT \)[\s\S]*?#elif defined\( SHADOWMAP_TYPE_VSM \)/, `#elif defined( SHADOWMAP_TYPE_PCF_SOFT )
-      { vec2 asp = vec2(1./${L_X}., 1./${L_Y}.); float gir = fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(.06711056,.00583715))))*6.2832, zb = 0., nb = 0.;
+      { vec2 asp = vec2(1./max(shadowRadius, 1.)); float gir = fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(.06711056,.00583715))))*6.2832, zb = 0., nb = 0.;
         for (int i = 0; i < 6; i++) { float a = gir+float(i)*2.39996, r = sqrt((float(i)+.5)/6.)*.30; float d = unpackRGBAToDepth(texture2D(shadowMap, shadowCoord.xy+vec2(cos(a), sin(a))*r*asp)); if (d < shadowCoord.z) { zb += d; nb += 1.; } }
         if (nb > 0.) { float pen = clamp((shadowCoord.z-zb/nb)*${L_Z}.*${ANG}, .010, .34); shadow = 0.;
           for (int i = 0; i < 11; i++) { float a = gir+float(i)*2.39996, r = sqrt((float(i)+.5)/11.)*pen; shadow += texture2DCompare(shadowMap, shadowCoord.xy+vec2(cos(a), sin(a))*r*asp, shadowCoord.z-r*.006); } shadow /= 11.; } }
@@ -50,12 +50,12 @@ export function grano(o, amp, freq, tinte = .25) {
 export function barro() { const n = 512, c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'), d = x.createImageData(n, n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = i / n * 6.2832, X = Math.cos(a) * 2.2, Z = Math.sin(a) * 2.2, Y = j / n * 5, m = fbm(X + 5, Y + 3, Z + 5), s = THREE.MathUtils.smoothstep(fbm(X * 1.7 + 20, Y * 1.2, Z * 1.7 + 9), .50, .66), k = .78 + .42 * m, q = (j * n + i) * 4, mot = Math.random() < .012 ? .72 : 1; d.data[q] = (168 * k * (1 - s * .5) + 205 * s * .5) * mot; d.data[q + 1] = (92 * k * (1 - s * .5) + 180 * s * .5) * mot; d.data[q + 2] = (62 * k * (1 - s * .5) + 155 * s * .5) * mot; d.data[q + 3] = 255; } x.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; return t; }
 
 // virutas que las patas y los cuerpos apartan; queda la huella
-export function serrin(chips, piso) {
-  const n = chips.count, M = chips.instanceMatrix.array, CEL = .3, NX = 56, NZ = 38, celdas = Array.from({ length: NX * NZ }, () => []), id = (x, z) => Math.min(NZ - 1, Math.max(0, (z + 5.6) / CEL | 0)) * NX + Math.min(NX - 1, Math.max(0, (x + 8.4) / CEL | 0));
+export function serrin(chips, piso, HALF) {
+  const n = chips.count, M = chips.instanceMatrix.array, CEL = .3, NX = Math.ceil(HALF.x * 2 / .3), NZ = Math.ceil(HALF.z * 2 / .3), celdas = Array.from({ length: NX * NZ }, () => []), id = (x, z) => Math.min(NZ - 1, Math.max(0, (z + HALF.z) / CEL | 0)) * NX + Math.min(NX - 1, Math.max(0, (x + HALF.x) / CEL | 0));
   chips.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < n; i++) celdas[id(M[i * 16 + 12], M[i * 16 + 14])].push(i);
   return function pisar(x, z, r, dx = 0, dz = 0) {
     let k = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const c = id(x + i * CEL, z + j * CEL), L = celdas[c]; for (let q = L.length - 1; q >= 0 && k < 24; q--) { const o = L[q] * 16, X = M[o + 12] - x, Z = M[o + 14] - z, d = Math.hypot(X, Z) || 1e-4; if (d > r) continue; const f = (r - d) * rnd(.4, .9);
-      M[o + 12] = Math.max(-8.33, Math.min(8.33, M[o + 12] + X / d * f + dx * r * .3)); M[o + 14] = Math.max(-5.53, Math.min(5.53, M[o + 14] + Z / d * f + dz * r * .3)); M[o + 13] = piso(M[o + 12], M[o + 14]) + rnd(.004, .012); for (const e of [1, 5, 9]) M[o + e] *= .75;      // se aplasta y se desplaza
+      M[o + 12] = Math.max(.07 - HALF.x, Math.min(HALF.x - .07, M[o + 12] + X / d * f + dx * r * .3)); M[o + 14] = Math.max(.07 - HALF.z, Math.min(HALF.z - .07, M[o + 14] + Z / d * f + dz * r * .3)); M[o + 13] = piso(M[o + 12], M[o + 14]) + rnd(.004, .012); for (const e of [1, 5, 9]) M[o + e] *= .75;      // se aplasta y se desplaza
       chips.instanceMatrix.addUpdateRange(o, 16); k++; const nc = id(M[o + 12], M[o + 14]); if (nc !== c) { celdas[nc].push(L[q]); L.splice(q, 1); } } }
     if (k) chips.instanceMatrix.needsUpdate = true;
   };
