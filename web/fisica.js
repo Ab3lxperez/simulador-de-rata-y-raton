@@ -1,7 +1,7 @@
 // Contacto físico: cada animal es una cadena de esferas pegada a sus huesos; los objetos, su forma real como campo de distancia.
 import * as THREE from 'three';
 // hueso, desplazamiento en su sistema y radio (unidades de modelo, medidas sobre la malla)
-const CUERPO = [['hips', 0, -.10, -.27, .31], ['hips', 0, -.12, .10, .43], ['spine', 0, -.22, .05, .42], ['chest', 0, -.10, .02, .34], ['neck', 0, -.02, .0, .27], ['head', 0, -.02, .13, .21], ['head', 0, -.11, .31, .13]];
+const CUERPO = [['hips', 0, -.06, -.27, .34], ['hips', 0, -.05, .10, .44], ['spine', 0, -.12, .05, .40], ['chest', 0, -.06, .05, .345], ['neck', 0, -.01, .0, .26], ['head', 0, -.04, .11, .205], ['head', 0, -.12, .30, .13]];
 const v = new THREE.Vector3(), n = new THREE.Vector3(), w1 = new THREE.Vector3(), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), PISO = (x, z) => { const e = Math.max(Math.abs(x) / 6, Math.abs(z) / 4); return -.03 + .025 * Math.sin(x * 2.3 + z) * Math.cos(z * 2.9 - x) + .22 * Math.pow(Math.max(0, e - .84) / .16, 2); };
 
 // esferas del cuerpo en el sistema del animal (se refrescan tras cada pose)

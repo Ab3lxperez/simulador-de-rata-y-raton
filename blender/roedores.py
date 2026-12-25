@@ -18,10 +18,10 @@ SOLO = sys.argv[sys.argv.index('--solo')+1] if '--solo' in sys.argv else None   
 rng = np.random.default_rng(7)
 
 SPECIES = {
- 'rata':  dict(scale=1.0, ear=(.115,.150), eye=.054, foot=1.0, snout=1.0, head=1.0, belly=1.0,
-               tail_len=2.0, tail_r=.082, fur=.085, guards=9000, whisk=.50, skin_tris=20000, fur_tris=9000),
- 'raton': dict(scale=.45, ear=(.165,.195), eye=.062, foot=.92, snout=.86, head=1.12, belly=1.05,
-               tail_len=2.1, tail_r=.050, fur=.080, guards=6000, whisk=.62, skin_tris=15000, fur_tris=7000),
+ 'rata':  dict(scale=1.0, ear=(.142,.132), eye=.050, foot=1.0, snout=1.0, head=1.10, belly=1.0,
+               tail_len=2.0, tail_r=.094, fur=.135, guards=9000, whisk=.78, skin_tris=30000, fur_tris=9000),
+ 'raton': dict(scale=.45, ear=(.190,.172), eye=.060, foot=.92, snout=.90, head=1.18, belly=1.05,
+               tail_len=2.1, tail_r=.050, fur=.120, guards=6000, whisk=.85, skin_tris=22000, fur_tris=7000),
 }
 NT = 14  # huesos de la cola
 
@@ -50,21 +50,23 @@ class Anatomy:
                     f'armU{n}': (x*.18,.34,.46), f'armL{n}': (x*.205,.20,.30), f'hand{n}': (x*.20,.37,.075),
                     f'legU{n}': (x*.20,-.55,.50), f'legL{n}': (x*.285,-.27,.33), f'foot{n}': (x*.285,-.64,.085)}
         s.nose = s.hd(0, s.sn(1.075), .535)
-        s.eye = {n: s.hd(x*.128, .80, .715) for n, x in (('L', 1), ('R', -1))}
+        s.eye = {n: s.hd(x*.113, .832, .684) for n, x in (('L', 1), ('R', -1))}
     def trunk(s, p):
         hd, sn, b = s.hd, s.sn, s.S['belly']; h = s.S['head']
-        d = ell(p, (0,-.60,.50), (.34*b,.42,.40))
-        d = smin(d, ell(p, (0,-.26,.60), (.345*b,.50,.41)), .14)
-        d = smin(d, ell(p, (0,-.08,.42), (.335*b,.58,.29)), .12)
-        d = smin(d, ell(p, (0,.26,.54), (.275,.40,.33)), .14)
-        d = smin(d, cone(p, (0,.33,.60), hd(0,.66,.62), .255, .185*h), .12)
-        d = smin(d, ell(p, hd(0,.74,.635), (.162*h,.26*h,.182*h)), .10)
-        d = smin(d, cone(p, hd(0,.80,.61), hd(0,sn(1.03),.545), .124*h, .060*h), .085)
+        d = ell(p, (0,-.58,.555), (.345*b,.42,.415))
+        d = smin(d, ell(p, (0,-.30,.625), (.330*b,.50,.395)), .14)
+        d = smin(d, ell(p, (0,-.10,.48), (.300*b,.55,.285)), .12)
+        d = smin(d, ell(p, (0,.04,.60), (.255,.44,.335)), .16)
+        d = smin(d, ell(p, (0,.25,.535), (.232,.37,.29)), .16)
+        d = smin(d, cone(p, (0,.33,.60), hd(0,.66,.62), .225, .172*h), .12)
+        d = smin(d, ell(p, hd(0,.70,.630), (.152*h,.24*h,.150*h)), .10)
+        d = smin(d, cone(p, hd(0,.72,.628), hd(0,sn(1.035),.545), .138*h, .044*h), .07)
         for x in (1, -1):
-            d = smin(d, ell(p, hd(x*.062, sn(.96), .525), (.054*h,.115*h,.060*h)), .055)   # belfos
+            d = smin(d, ell(p, hd(x*.062, sn(.96), .525), (.044*h,.110*h,.052*h)), .055)   # belfos
             d = smin(d, ell(p, hd(x*.095, .70, .57), (.10*h,.16*h,.12*h)), .06)            # carrillos
-            d = smin(d, ell(p, hd(x*.100, .79, .722), (.046*h,.11*h,.046*h)), .06)          # arco de la ceja
-        d = smin(d, cone(p, s.nose, hd(0, sn(1.05), .54), .038*h, .05*h), .03)
+            d = smin(d, ell(p, hd(x*.092, .755, .700), (.040*h,.085*h,.040*h)), .06)          # arco de la ceja
+        d = smin(d, cone(p, s.nose, hd(0, sn(1.04), .54), .027*h, .041*h), .03)
+        for x in (1, -1): d = smin(d, ell(p, tuple(np.array(s.nose)+[x*.020*h, .004, .004]), (.018*h,.019*h,.020*h)), .010)      # aletas de la nariz
         d = smin(d, cone(p, (0,-.86,.42), (0,-1.06,.36), .20, s.S['tail_r']+.02), .10)        # raíz de la cola
         return d
     def jaw(s, p):
@@ -73,34 +75,34 @@ class Anatomy:
         J, k = s.J, s.S['foot']; n = 'L' if x > 0 else 'R'
         if kind == 'arm':
             A, B, C = J['armU'+n], J['armL'+n], J['hand'+n]
-            up = smin(ell(p, (x*.17,.32,.44), (.115,.19,.23)), cone(p, A, B, .12, .078), .05)
-            lo = cone(p, B, C, .076, .036); w = (x*.205, .455, .030)
-            ft = cone(p, C, w, .036, .034); toes, L, r, sp = 4, .085, .0155, .024
+            up = smin(ell(p, (x*.165,.32,.46), (.105,.18,.22)), cone(p, A, B, .11, .070), .05)
+            lo = cone(p, B, C, .066, .030); w = (x*.205, .455, .030)
+            ft = smin(cone(p, C, w, .030, .024), ell(p, (x*.205,.445,.030), (.046,.042,.024)), .02)
         else:
             A, B, C = J['legU'+n], J['legL'+n], J['foot'+n]
-            up = smin(ell(p, (x*.235,-.50,.40), (.145,.29,.31)), cone(p, A, B, .16, .105), .06)
-            lo = cone(p, B, C, .105, .046); w = (x*.30, -.36, .034)
-            ft = cone(p, (C[0], C[1]-.02, .062), w, .044, .040); toes, L, r, sp = 5, .15, .0175, .025
-        for i in range(toes):
-            q = i-(toes-1)/2; l = L*k*(1-.09*q*q); a = q*.17
-            r0 = (w[0]+q*sp, w[1]+.005, .030); m = (r0[0]+math.sin(a)*l*.5, r0[1]+l*.5, .040); e = (r0[0]+math.sin(a)*l, r0[1]+l, .018)
-            t = np.minimum(cone(p, r0, m, r*1.1, r), cone(p, m, e, r, r*.92)); ft = smin(ft, t, .014)
+            up = smin(ell(p, (x*.240,-.50,.43), (.150,.30,.32)), cone(p, A, B, .16, .100), .06)
+            lo = cone(p, B, C, .098, .036); w = (x*.30, -.36, .032)
+            ft = smin(cone(p, (C[0], C[1]-.03, .056), w, .034, .026), ell(p, (x*.30,-.385,.032), (.056,.060,.026)), .02)
         if part: return up, lo, ft
         return smin(smin(up, lo, .05), ft, .03)
-    def toe_tips(s):
+    def digits(s):   # dedos como tubos con nudillos y yemas: hueso, eje, radios, ángulo
+        k = s.S['foot']
         for kind, x in (('arm',1),('arm',-1),('leg',1),('leg',-1)):
-            n = 'L' if x > 0 else 'R'; k = s.S['foot']
-            w = (x*.205,.455) if kind == 'arm' else (x*.30,-.36); toes, L, sp = (4,.085,.024) if kind == 'arm' else (5,.15,.025)
-            for i in range(toes):
-                q = i-(toes-1)/2; l = L*k*(1-.09*q*q); a = q*.17
-                yield ('hand' if kind == 'arm' else 'foot')+n, np.array([w[0]+q*sp+math.sin(a)*l, w[1]+.005+l, .02]), a
+            n = 'L' if x > 0 else 'R'; arm = kind == 'arm'
+            w = (x*.205,.462) if arm else (x*.30,-.355); m, L, sp, da, R = (4,.118,.0235,.27,.90) if arm else (5,.168,.0245,.17,1.0)
+            for i in range(m):
+                q = i-(m-1)/2; lat = abs(q) > (1 if arm else 1.5); l = L*k*(.74 if lat else 1-.05*q*q); a = q*da*(1.25 if lat else 1); y0 = w[1]-(.030 if lat else .010)
+                pt = [np.array([w[0]+q*sp+math.sin(a)*l*t, y0+math.cos(a)*l*t, z]) for t, z in ((-.16,.030),(.0,.036),(.16,.041),(.32,.040),(.50,.034),(.66,.027),(.82,.019),(.94,.016),(1.0,.016))]
+                yield ('hand' if arm else 'foot')+n, pt, [R*r for r in (.012,.0165,.0168,.0138,.0142,.0118,.0140,.0118,.004)], a
+    def toe_tips(s):
+        for bone, pt, _, a in s.digits(): yield bone, pt[-1]+np.array([0,-.012,.006]), a
     def full(s, p):
         d = smin(s.trunk(p), s.jaw(p), .03)
         for kind, k in (('leg', .07), ('arm', .07)):
             for x in (1, -1): d = smin(d, s.limb(p, kind, x), k)
         h = s.S['head']; n = np.array(s.nose)
         for x in (1, -1):
-            d = -smin(-d, ell(p, tuple(n+[x*.026*h, .026*h, .0]), (.012*h,.022*h,.010*h)), .012)   # ollares
+            d = -smin(-d, ell(p, tuple(n+[x*.027*h, .024*h, .003]), (.013*h,.026*h,.011*h)), .010)   # ollares
             e = np.array(s.eye['L' if x > 0 else 'R']); r = s.S['eye']
             d = -smin(-d, np.sqrt(((p-e)**2).sum(-1))-r*.98, .012)                                  # cuenca del ojo
         d = -smin(-d, cone(p, tuple(n+[0,.036*h,-.05*h]), tuple(n+[0,.030*h,-.004]), .004, .003), .010)      # filtrum
@@ -192,16 +194,20 @@ def tint(ob, c):
 # ---------- especie ----------
 def fur_len(A, p):
     h = A.S['head']; n = np.array(A.nose); L = np.ones(len(p))
-    L *= .30+.70*step(1.0, .45, p[:, 1])                                   # cara: pelo corto
+    L *= (.20+.80*step(.92, .36, p[:, 1]))*(.66+.34*step(.25, -.45, p[:, 1])*step(.30, .75, p[:, 2]))                                   # cara: pelo corto
     L *= step(.028, .060, np.linalg.norm((p-n)*[1, .8, 1], axis=1)/h)          # trufa desnuda
     for e in A.eye.values(): L *= .02+.98*step(A.S['eye']*1.0, A.S['eye']*1.45, np.linalg.norm(p-np.array(e), axis=1))
     for x in (1, -1):
         for k in ('arm', 'leg'):
             up, lo, ft = A.limb(p, k, x, True); lim = np.minimum(up, np.minimum(lo, ft))
             on = (lim < A.trunk(p)+.01)
-            L = np.where(on, L*(.30+.70*step(.10, .40, p[:, 2])), L); L = np.where(on & (ft < np.minimum(lo, up)-.004), 0, L)
+            L = np.where(on, L*(.16+.84*step(.14, .46, p[:, 2])), L); L = np.where(on & (ft < np.minimum(lo, up)-.004), 0, L)
     L *= step(.050, .115, p[:, 2])+(np.abs(p[:, 0]) < .14)*(1-step(.05, .115, p[:, 2]))
     return np.clip(L, 0, 1)
+def belly_mask(p, n):     # vientre claro: solo la cara inferior del tronco, nunca las patas
+    x = np.abs(p[:, 0]); b = step(.05, -.60, n[:, 2])*step(.58, .36, p[:, 2])*step(.29, .16, x)*step(-.86, -.62, p[:, 1])
+    pecho = step(.50, .36, p[:, 2])*step(.10, .30, p[:, 1])*step(.13, .05, x)*.8
+    return np.maximum(np.maximum(b, pecho), step(.545, .47, p[:, 2])*step(.62, .84, p[:, 1]))
 def comb_dir(A, p, n):
     c = np.zeros_like(p); c[:, 1] = -1; side = step(.05, .30, np.abs(p[:, 0]))
     c[:, 2] = -.75*side*step(.55, .1, p[:, 1])-.12
@@ -209,7 +215,7 @@ def comb_dir(A, p, n):
     c -= n*(c*n).sum(-1, keepdims=True); return c/np.maximum(np.linalg.norm(c, axis=1, keepdims=True), 1e-6)
 
 def build(name):
-    S = SPECIES[name]; A = Anatomy(S); sc = S['scale']; vox = .0085
+    S = SPECIES[name]; A = Anatomy(S); sc = S['scale']; vox = .0078
     ax = [np.arange(a, b, vox, dtype=np.float32) for a, b in ((-.50,.50), (-1.2,1.28), (-.02,1.12))]
     D = np.concatenate([A.full(np.stack(np.meshgrid(ax[0], sl, ax[2], indexing='ij'), -1)) for sl in np.array_split(ax[1], 12)], 1)
     v, f, _, _ = marching_cubes(D, 0, spacing=(vox,)*3); v = (v+[ax[0][0], ax[1][0], ax[2][0]]).astype(np.float32)
@@ -228,12 +234,12 @@ def build(name):
     dirv = A.J
     # piel base
     V, F, N = surf(S['skin_tris']); L = fur_len(A, V); ao = A.ao(V, N)
-    belly = step(.10, -.55, N[:, 2])*step(.62, .35, V[:, 2]); belly = np.maximum(belly, step(.56,.46,V[:, 2])*step(.45,.7,V[:, 1]))
+    belly = belly_mask(V, N)
     parts.append(mesh_obj(name+'_piel', V, F, weights(A, V), attrs={'_mask': np.stack([L, belly, ao], -1)}, mat=M['piel'], scale=sc, normals=N))
     if FULL: k = step(0, .22, L)[:, None]; tint(parts[-1], pelt(A, V, belly, .55, (.30,.26,.20), PH)*k+np.array([.52,.27,.24])*(1-k))
     # malla portadora del pelo (capas en GPU)
     V, F, N = surf(S['fur_tris']); L = fur_len(A, V); keep = L[F].max(1) > .02; F = F[keep]; u, inv = np.unique(F, return_inverse=True); V, N, L = V[u], N[u], L[u]; F = inv.reshape(-1, 3)
-    ao = A.ao(V, N); belly = step(.10,-.55,N[:, 2])*step(.62,.35,V[:, 2]); belly = np.maximum(belly, step(.56,.46,V[:, 2])*step(.45,.7,V[:, 1]))
+    ao = A.ao(V, N); belly = belly_mask(V, N)
     C = comb_dir(A, V, N); att = lambda c: np.stack([c[:, 0], c[:, 2], c[:, 1]], -1)     # a ejes glTF
     parts.append(mesh_obj(name+'_pelo', V, F, weights(A, V), attrs={'_mask': np.stack([L, belly, ao], -1), '_comb': att(C)}, mat=M['pelo'], scale=sc, normals=N))
     # pelos de guarda: láminas finas
@@ -265,25 +271,36 @@ def build(name):
     parts.append(mesh_obj(name+'_cola', V, F, WT, uv=UV, mat=M['cola'], scale=sc))
     for i in range(NT): A.J[f'tail{i}'] = tuple(axis(i/NT))
     # orejas: concha con grosor y borde enrollado
-    V = []; F = []; UV = []; WE = {'earL': [], 'earR': []}; ew, eh = S['ear']; NR, NA = 13, 52
+    V = []; F = []; UV = []; WE = {'earL': [], 'earR': []}; ew, eh = S['ear']; NR, NA = 22, 64
     for n_, x in (('L', 1), ('R', -1)):
-        o = np.array(A.J['ear'+n_]); up = np.array([x*.55,-.22,.80]); up /= np.linalg.norm(up)
-        out = np.array([x*.62,.70,-.10]); out -= up*(out@up); out /= np.linalg.norm(out); sd = np.cross(up, out)
+        o = np.array(A.J['ear'+n_]); up = np.array([x*.80,-.24,.66]); up /= np.linalg.norm(up)
+        out = np.array([x*.52,.80,-.04]); out -= up*(out@up); out /= np.linalg.norm(out); sd = np.cross(up, out)
         for lay in (0, 1):
             st = len(V)
             for i in range(NR+1):
                 for j in range(NA):
                     r = i/NR; a = 2*math.pi*j/NA; X = math.sin(a)*r; Y = -math.cos(a)*r
-                    yy = (Y+1)/2; nar = .42+.58*step(0,.55,yy); cup = .55*(X*X)*nar+.42*(1-yy)**2
-                    roll = .10*step(.82,1,r)*step(.1,.5,yy); th = .055*(1-r**6)*(1-.4*yy)+.006
+                    yy = (Y+1)/2; nar = .50+.50*step(0,.45,yy); cup = .62*(X*X)*nar+.50*(1-yy)**2+.05*math.sin(X*2.2+yy*3)
+                    roll = .13*step(.80,1,r)*step(.05,.4,yy); g2 = lambda u, v, su, sv: math.exp(-(u/su)**2-(v/sv)**2)
+                    roll += .20*g2(X*x+.30-.5*(yy-.45), yy-.42, .085, .17)+.24*g2(X*x-.40, yy-.27, .13, .12)+.12*g2(X*x+.05, yy-.62, .30, .055)-.42*g2(X*x-.04, yy-.32, .15, .13)     # antihélix, trago y concha
+                    th = .050*(1-r**6)*(1-.5*yy)+.005
                     q = o-up*.035+sd*(X*ew*nar)+up*(yy*eh*2*.92)+out*((cup+roll-.42)*ew*.85+(th*ew*.9 if lay else -th*ew*.9))
-                    V.append(q); UV.append((.5+X*.5, yy))
+                    V.append(q); UV.append((.5+X*x*.5, yy))
                     for m in WE: WE[m].append(1. if m == 'ear'+n_ else 0.)
             for i in range(NR):
                 for j in range(NA):
                     q = [st+i*NA+j, st+i*NA+(j+1) % NA, st+(i+1)*NA+(j+1) % NA, st+(i+1)*NA+j]
                     F.append(q if (lay == 0) else q[::-1])
     parts.append(mesh_obj(name+'_oreja', V, F, {k: np.array(a) for k, a in WE.items()}, uv=UV, mat=M['oreja'], scale=sc))
+    V = []; F = []; ow = []; ND = 12
+    for bone, pt, rr, a in A.digits():
+        s0 = len(V); sd = np.array([math.cos(a), -math.sin(a), 0]); K = len(pt)
+        for q_, r_ in zip(pt, rr):
+            for j in range(ND): b_ = 2*math.pi*j/ND; V.append(q_+sd*math.cos(b_)*r_+np.array([0,0,1])*math.sin(b_)*r_*.92); ow.append(bone)
+        for i in range(K-1):
+            for j in range(ND): F.append([s0+i*ND+j, s0+(i+1)*ND+j, s0+(i+1)*ND+(j+1) % ND, s0+i*ND+(j+1) % ND])
+        F.append([s0+(K-1)*ND+j for j in range(ND)])
+    V = np.array(V); parts.append(mesh_obj(name+'_dedo', V, F, {b_: np.array([1. if o == b_ else 0. for o in ow]) for b_ in dict.fromkeys(ow)}, attrs={'_mask': np.stack([np.zeros(len(V)), np.zeros(len(V)), np.clip(.55+V[:, 2]*11, 0, 1)], -1)}, mat=M['piel'], scale=sc))
     # esferas, garras, dientes, bigotes
     def sphere(c, r, nu=24, nv=16):
         vv = [np.array(c)+r*np.array([math.sin(math.pi*i/nv)*math.cos(2*math.pi*j/nu), math.sin(math.pi*i/nv)*math.sin(2*math.pi*j/nu), math.cos(math.pi*i/nv)]) for i in range(nv+1) for j in range(nu)]
@@ -294,15 +311,15 @@ def build(name):
     parts.append(mesh_obj(name+'_ojo', V, F, {'head': np.ones(len(V))}, mat=M['ojo'], scale=sc))
     V = []; F = []; owner = []
     for bone, tip, a in A.toe_tips():
-        d = np.array([math.sin(a), 1, 0]); l = .038 if bone.startswith('foot') else .028; s0 = len(V); sd = np.array([d[1], -d[0], 0])
-        for t, r in ((-.2,.0085), (.45,.0062)):
+        d = np.array([math.sin(a), 1, 0]); l = .032 if bone.startswith('foot') else .022; s0 = len(V); sd = np.array([d[1], -d[0], 0])
+        for t, r in ((-.2,.0070), (.45,.0045)):
             for j in range(6): V.append(tip+d*l*t+np.array([0,0,.004+.006*t])+sd*math.cos(j*math.pi/3)*r+np.array([0,0,1])*math.sin(j*math.pi/3)*r); owner.append(bone)
         V.append(tip+d*l+np.array([0,0,-.012])); owner.append(bone)
         for j in range(6): k = (j+1) % 6; F += [[s0+j, s0+6+j, s0+6+k, s0+k], [s0+6+j, s0+12, s0+6+k]]
     parts.append(mesh_obj(name+'_una', V, F, {b_: np.array([1. if o == b_ else 0. for o in owner]) for b_ in dict.fromkeys(owner)}, mat=M['una'], scale=sc))
     V = []; F = []; ow = []; h = S['head']
     for x in (1, -1):
-        for bone, c0, l in (('head', A.hd(x*.0085, A.sn(1.028), .487), -.040*h), ('jaw', A.hd(x*.0075, A.sn(.988), .468), .046*h)):
+        for bone, c0, l in (('head', A.hd(x*.0085, A.sn(1.005), .492), -.018*h), ('jaw', A.hd(x*.0075, A.sn(.988), .468), .026*h)):
             s0 = len(V); c0 = np.array(c0)
             for t, r in ((0,1.), (1,.8)):
                 for a_, b_ in ((-1,-1),(1,-1),(1,1),(-1,1)): V.append(c0+np.array([a_*.0075*h*r, b_*.005*h*r-.010*t*(l < 0), l*t])); ow.append(bone)
@@ -310,14 +327,14 @@ def build(name):
     parts.append(mesh_obj(name+'_diente', V, F, {b_: np.array([1. if o == b_ else 0. for o in ow]) for b_ in ('head','jaw')}, mat=M['diente'], smooth=False, scale=sc))
     V = []; F = []; TT = []
     for x in (1, -1):
-        for row in range(4):
-            for col in range(5):
-                p0 = np.array([[x*(.070+.012*col)*h, 0, 0]])+np.array([A.hd(0, A.sn(1.02-.038*col), .572-.022*row)]); p0 = p0.astype(np.float32)
+        for row in range(5):
+            for col in range(6):
+                p0 = np.array([[x*(.070+.012*col)*h, 0, 0]])+np.array([A.hd(0, A.sn(1.025-.034*col), .578-.019*row)]); p0 = p0.astype(np.float32)
                 for _ in range(4): p0 = p0-A.full(p0)[:, None]*A.grad(p0)
-                p0 = p0[0]; l = S['whisk']*(.35+.16*col)*rng.uniform(.8, 1.1)
-                d = np.array([x*(.85+.05*col), .30-.20*col, .30-.22*row+rng.normal(0, .06)]); d /= np.linalg.norm(d); g = np.array([x*.05,-.42,-.10+.05*(1.5-row)]); s0 = len(V); K = 9
+                p0 = p0[0]; l = S['whisk']*(.28+.155*col)*rng.uniform(.8, 1.1)
+                d = np.array([x*(.80+.05*col), .62-.24*col+rng.normal(0,.09), .62-.30*row+rng.normal(0, .10)]); d /= np.linalg.norm(d); g = np.array([x*.05,-.34,-.13+.05*(1.5-row)]); s0 = len(V); K = 9
                 for i in range(K):
-                    t = i/(K-1); c = p0+d*l*t+g*l*t*t; r = .0030*(1-t)+.0004; e1 = np.cross(d, [0,0,1]); e1 /= np.linalg.norm(e1); e2 = np.cross(d, e1)
+                    t = i/(K-1); c = p0+d*l*t+g*l*t*t; r = .0024*(1-t)+.0004; e1 = np.cross(d, [0,0,1]); e1 /= np.linalg.norm(e1); e2 = np.cross(d, e1)
                     for j in range(3): V.append(c+r*(e1*math.cos(j*2.0944)+e2*math.sin(j*2.0944))); TT.append((t, 0, 1))
                 for i in range(K-1):
                     for j in range(3): F.append([s0+i*3+j, s0+i*3+(j+1) % 3, s0+i*3+3+(j+1) % 3, s0+i*3+3+j])

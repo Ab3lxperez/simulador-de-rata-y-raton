@@ -29,10 +29,14 @@ export function buildStrands(meshes, S, total) {
   // vello finísimo en patas, orejas y cola (tono 2 = pelo claro)
   scatter(meshes.piel.geometry, total * .04 | 0, { density: (m, p) => m < .12 && p.y > .022 * s && p.z < .9 * s ? 1 : 0, len: () => .20 * Math.random() + .10, comb: (p, c) => c.set(0, -.5, 1), tone: 2 }, out);
   scatter(meshes.oreja.geometry, total * .035 | 0, { density: () => 1, len: () => .08 + .14 * Math.random(), comb: (p, c) => c.set(Math.sign(p.x) * .3, 1, -.1), tone: 2 }, out);
-  scatter(meshes.cola.geometry, total * .04 | 0, { density: () => 1, len: () => .22 + .2 * Math.random(), comb: (p, c) => c.set(0, 0, -1), tone: 2 }, out);
+  scatter(meshes.cola.geometry, total * .022 | 0, { density: () => 1, len: () => .12 + .14 * Math.random(), comb: (p, c) => c.set(0, 0, -1), tone: 2 }, out);
   for (let i = out.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [out[i], out[j]] = [out[j], out[i]]; }   // barajado: recortar instancias = aclarar por igual
+  // mechones: cada pelo se inclina hacia la guía más cercana, como el pelaje real
+  const nG = Math.round(3000 * Math.min(1, total / 9e4)), G = [], cel = .06 * s, H = new Map(), ky = (x, y, z) => `${Math.floor(x / cel)},${Math.floor(y / cel)},${Math.floor(z / cel)}`;
+  for (const o of out) { if (o[10] > 1.5) continue; if (G.length >= nG) break; const k = ky(o[0], o[1], o[2]); (H.get(k) || H.set(k, []).get(k)).push(G.length); G.push(o); }
+  for (const o of out) { let b = null, bd = (.075 * s) ** 2, bi = 0; if (o[10] < 1.5) for (let x = -1; x < 2; x++) for (let y = -1; y < 2; y++) for (let z = -1; z < 2; z++) for (const i of H.get(ky(o[0] + x * cel, o[1] + y * cel, o[2] + z * cel)) || []) { const q = G[i], d = (q[0] - o[0]) ** 2 + (q[1] - o[1]) ** 2 + (q[2] - o[2]) ** 2; if (d < bd && q[3] * o[3] + q[4] * o[4] + q[5] * o[5] > .5) { bd = d; b = q; bi = i; } } if (b) o.push(b[0] - o[0], b[1] - o[1], b[2] - o[2], bi * .6180339 % 1); else o.push(0, 0, 0, .5); }
   const n = out.length, g = new THREE.InstancedBufferGeometry(), at = (name, size, off, A = Float32Array) => { const d = new A(n * size); for (let i = 0; i < n; i++) for (let k = 0; k < size; k++) d[i * size + k] = out[i][off + k]; g.setAttribute(name, new THREE.InstancedBufferAttribute(d, size)); };
-  at('position', 3, 0); at('normal', 3, 3); at('_comb', 3, 6); at('_mask', 3, 9); at('skinIndex', 4, 12, Uint16Array); at('skinWeight', 4, 16);
+  at('position', 3, 0); at('normal', 3, 3); at('_comb', 3, 6); at('_mask', 3, 9); at('skinIndex', 4, 12, Uint16Array); at('skinWeight', 4, 16); at('aMech', 4, 20);
   // aRnd se rellena aparte; aTira es la cinta: (t a lo largo, lado)
   const r = new Float32Array(n * 4).map(Math.random); g.setAttribute('aRnd', new THREE.InstancedBufferAttribute(r, 4));
   g.setAttribute('aTira', new THREE.BufferAttribute(new Float32Array([0, -1, 0, 1, .34, -1, .34, 1, .70, -1, .70, 1, 1, 0]), 2)); g.setIndex([0, 1, 3, 0, 3, 2, 2, 3, 5, 2, 5, 4, 4, 5, 6]); g.instanceCount = n;

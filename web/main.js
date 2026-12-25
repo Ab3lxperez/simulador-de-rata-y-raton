@@ -14,8 +14,8 @@ const $ = id => document.getElementById(id), clamp = THREE.MathUtils.clamp, rnd 
 const tactil = matchMedia('(pointer:coarse)').matches || innerWidth < 700, low = tactil && (navigator.hardwareConcurrency || 4) < 4, KEY = 'roedores-v1';
 
 const SP = {
-  rata: { scale: 1, fur: .085, tail_r: .082, tailRep: 9, walk: 1.5, run: 4.6, reach: .98, g: 320, eat: 1, r: .55, snout: 1, look: { belly: 0xa79c8c, freq: 6.2, gain: 1.25, tail: 0xf0c9bd, ear: 0xf3cdbd, lid: 0x4d3c2e, whisk: 0xd8d2c8 } },
-  raton: { scale: .45, fur: .080, tail_r: .050, tailRep: 12, walk: 1.0, run: 3.7, reach: .46, g: 21, eat: .30, r: .27, snout: .95, look: { belly: 0xb5a58c, freq: 11, gain: 1.12, tail: 0xf3cfc2, ear: 0xf0c8b4, lid: 0x5c4937, whisk: 0x8d857a } } };
+  rata: { scale: 1, fur: .150, tail_r: .094, tailRep: 9, walk: 1.5, run: 4.6, reach: .98, g: 320, eat: 1, r: .55, snout: 1, look: { belly: 0xb8aea1, freq: 6.2, gain: 1.22, tail: 0xffffff, ear: 0xe9b899, lid: 0x4d3c2e, whisk: 0x5a524b } },
+  raton: { scale: .45, fur: .132, tail_r: .050, tailRep: 12, walk: 1.0, run: 3.7, reach: .46, g: 21, eat: .30, r: .27, snout: .95, look: { belly: 0xb5a58c, freq: 11, gain: 1.18, tail: 0xffffff, ear: 0xe6b69c, lid: 0x5c4937, whisk: 0x8d857a } } };
 const list = () => Object.values(A), o_a = a => a.sex === 'h' ? 'a' : 'o', BASE = { rata: .24, raton: .30 };
 
 // ---------- escena ----------
@@ -59,7 +59,7 @@ async function init() {
   for (const f of Object.values(FUNDADORES)) spawn(f);
   home(); detail(alto); restore(); buildUI(); $('carga').remove(); document.body.classList.add('lista'); renderer.setAnimationLoop(frame);
   for (const [id, x, z] of born ? [] : [['pienso', .3, .4], ['pipas', 2.0, 2.4]]) drop(FOODS.find(f => f.id === id), x, z, .4);
-  window.__sim = { get Fis() { return Fis; }, esferas, draw, detail, spawn, hijo, crecer, refrescar, list, FUNDADORES, solo(...ids) { for (const k in A) if (!ids.includes(k)) { scene.remove(A[k].group); delete A[k]; } }, fam: { cortejo, parto, amamantar, enNido }, A, W, foods, cam, orbit, drop, FOODS, renderer, scene, step, setClock: h => clock = h, setSpeed: v => speed = v, getClock: () => clock, set: (a, g) => { a.act = g; }, acts: { eat, drink, sleep, groom, wheel: runWheel, rear } };
+  window.__sim = { get Fis() { return Fis; }, esferas, draw, post, detail, spawn, hijo, crecer, refrescar, list, FUNDADORES, solo(...ids) { for (const k in A) if (!ids.includes(k)) { scene.remove(A[k].group); delete A[k]; } }, fam: { cortejo, parto, amamantar, enNido }, A, W, foods, cam, orbit, drop, FOODS, renderer, scene, step, setClock: h => clock = h, setSpeed: v => speed = v, getClock: () => clock, set: (a, g) => { a.act = g; }, acts: { eat, drink, sleep, groom, wheel: runWheel, rear } };
 }
 
 // ---------- comida ----------
@@ -271,10 +271,10 @@ function detail(on) { alto = on; for (const a of list()) { quality(a); crecer(a)
 function draw() {
   // reparto de calidad: detalle completo para los que más se ven; los que quedan fuera del encuadre no se dibujan
   cam.updateMatrixWorld(); vis.setFromProjectionMatrix(pvm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const cola = list().map(a => [a, cam.position.distanceTo(a.pos)]).sort((x, y) => x[1] / x[0].sw - y[1] / y[0].sw); let i = 0;
-  for (const [a, d] of cola) { bola.center.copy(a.pos).y += .4 * a.sw; bola.radius = 2.2 * a.sw; if (!(a.group.visible = vis.intersectsSphere(bola))) continue; const pr0 = i++ < 3 ? 1 : i < 7 ? .5 : .3; a.lod(d, frac * pr0); if (alto) a.setShells(pr0 < 1 || d / a.sw > 13 ? 8 : 14); a.U.uPix.value = 2 * Math.tan(cam.fov * Math.PI / 360) / (innerHeight * pr); }
+  for (const [a, d] of cola) { bola.center.copy(a.pos).y += .4 * a.sw; bola.radius = 2.2 * a.sw; if (!(a.group.visible = vis.intersectsSphere(bola))) continue; const pr0 = i++ < 3 ? 1 : i < 7 ? .5 : .3; a.lod(d, frac * pr0); if (alto) a.setShells(pr0 < 1 || d / a.sw > 13 ? 8 : 14); a.U.uFot.value = (a.U.uFot.value + 1) % 32; a.U.uPix.value = 2 * Math.tan(cam.fov * Math.PI / 360) / (innerHeight * pr); }
   if (!alto) return renderer.render(scene, cam);
   cam.updateMatrixWorld(); tv.copy(orbit.target); let best = 1e9;                       // enfoca el ojo más cercano si hay un animal en el encuadre
-  for (const a of list()) for (const x of [1, -1]) { const e = a.toWorld(eyeV.set(x * .128, .055, .14).multiplyScalar(a.s * (a.hs || 1)).applyQuaternion(a.head.q).add(a.head.g), eyeW), d = e.distanceTo(cam.position); if ((follow === a || (!follow && e.distanceTo(orbit.target) < 1.3 * a.sw)) && d < best) { best = d; tv.copy(e); } } sunV.copy(W.sun.position).normalize().transformDirection(cam.matrixWorldInverse);
+  for (const a of list()) for (const x of [1, -1]) { const e = a.toWorld(eyeV.set(x * .141, .06, .153).multiplyScalar(a.s * (a.hs || 1)).applyQuaternion(a.head.q).add(a.head.g), eyeW), d = e.distanceTo(cam.position); if ((follow === a || (!follow && e.distanceTo(orbit.target) < 1.3 * a.sw)) && d < best) { best = d; tv.copy(e); } } sunV.copy(W.sun.position).normalize().transformDirection(cam.matrixWorldInverse);
   tv.applyMatrix4(cam.matrixWorldInverse); post.render(scene, cam, Math.max(.4, -tv.z), sunV, performance.now() / 1000);
 }
 

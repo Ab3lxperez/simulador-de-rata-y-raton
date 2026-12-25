@@ -20,7 +20,7 @@ export class Animal {
       if (o.isBone) this.bones[o.name] = o;
       if (!o.isSkinnedMesh) return;
       const kind = o.name.split('_')[1]; this.m[kind] = o; o.material = this.mat[kind]; o.frustumCulled = false;
-      o.castShadow = ['piel', 'cola', 'oreja'].includes(kind); o.receiveShadow = kind !== 'ojo';
+      o.castShadow = ['piel', 'cola', 'oreja', 'dedo'].includes(kind); o.receiveShadow = kind !== 'ojo';
       if (kind === 'piel') this.pick.push(o);
       if (kind === 'pelo') { const g = new THREE.InstancedBufferGeometry(); g.index = o.geometry.index; Object.assign(g.attributes, o.geometry.attributes); g.instanceCount = 24; o.geometry = g; this.furGeo = g; }
       if (kind === 'cola' && !o.geometry.userData.rep) { o.geometry.userData.rep = 1; const uv = o.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * S.tailRep); }
@@ -45,7 +45,7 @@ export class Animal {
   // hebras reales (detalle alto): sustituyen a los pelos de guarda; las capas quedan como subpelo
   setStrands(total) {
     if (total && !this.hebras) { const f = this.m.pelo, h = new THREE.SkinnedMesh(this.strands(total), this.mat.hebra); h.bind(f.skeleton, f.bindMatrix); h.frustumCulled = false; h.receiveShadow = true; f.parent.add(h); this.hebras = h; }
-    this.alto = !!total; if (this.hebras) this.hebras.visible = this.alto; this.m.guarda.visible = !total;
+    this.alto = !!total; this.U.uSub.value = total ? .52 : 1; if (this.hebras) this.hebras.visible = this.alto; this.m.guarda.visible = !total;
   }
   strands(total) { const k = this.S.scale, b = strandCache[k] ||= buildStrands(this.m, this.S, total), g = new THREE.InstancedBufferGeometry(); g.index = b.index; Object.assign(g.attributes, b.attributes); g.instanceCount = b.instanceCount; g.userData = { total: b.userData.total }; return g; }
   get sw() { return this.s * this.g; }
@@ -54,7 +54,7 @@ export class Animal {
     this.g = g; this.group.scale.setScalar(g); const niño = 1 - clamp(bio / .8, 0, 1), hs = 1 + .38 * niño; this.hs = hs; this.bones.head.scale.setScalar(hs); this.fur = THREE.MathUtils.smoothstep(bio, .05, .26);
     const e = .35 + .65 * THREE.MathUtils.smoothstep(bio, .04, .4); this.bones.earL.scale.setScalar(e); this.bones.earR.scale.setScalar(e);
     const on = this.fur > .02; this.m.pelo.visible = on; this.m.guarda.visible = on && !this.alto; if (this.hebras) this.hebras.visible = on && this.alto; this.m.bigote.visible = bio > .12;
-    this.U.uPelaje.value = this.fur; this.U.uLen.value = this.S.fur * this.s * (this.alto ? .80 : 1) * this.fur * (1 + .35 * niño); this.ojosCerrados = bio < .24; this.lids.skin.color.set(this.S.look.lid).lerp(new THREE.Color(0xe3a99c), 1 - this.fur * .8);
+    this.U.uPelaje.value = this.fur; this.U.uLen.value = this.S.fur * this.s * (this.alto ? 1 : .62) * this.fur * (1 + .35 * niño); this.ojosCerrados = bio < .24; this.lids.skin.color.set(this.S.look.lid).lerp(new THREE.Color(0xe3a99c), 1 - this.fur * .8);
   }
   coat(g) { const al = g.c === 'cc', ne = !al && g.a === 'aa'; this.U.uCapa.value.set(+ne, +al, g.tono, g.calor); this.U.uBelly.value.set(al ? 0xf0e8de : ne ? 0x35312f : this.S.look.belly); if (!al && !ne) this.U.uBelly.value.multiplyScalar(.55 + .45 * g.tono); this.mat.oreja.color.set(this.S.look.ear); if (ne) this.mat.oreja.color.multiplyScalar(.55); if (ne) this.mat.cola.color.set(0x9a8880); }
   lod(dist, frac) { const h = this.hebras; if (!h?.visible) return; const k = clamp(1.15 - (dist / this.sw - 4) / 16, .12, 1) * frac; h.geometry.instanceCount = h.geometry.userData.total * k | 0; this.U.uWid.value = .00118 * this.sw / Math.sqrt(k); }
@@ -91,20 +91,21 @@ export class Animal {
     // --- tronco
     const w = this.phase * Math.PI * 2, amp = clamp(v / sw, 0, 1), br = Math.sin(t * (c.curl > .5 ? 5 : 11 + 6 * run)), S = Math.max(c.sit, c.groom * .92), g = this.gallop;
     const hip = this.hips; hip.b.position.copy(hip.rest);
-    hip.b.position.y += s * (-.05 * S + .06 * c.rear - .10 * c.crouch - .13 * c.curl + .012 * Math.sin(2 * w) * amp + .05 * g * Math.sin(w + .6)); hip.b.position.z += s * (-.02 * S - .06 * c.rear);
+    hip.b.position.y += s * (-.05 * S - .12 * c.rear - .10 * c.crouch - .13 * c.curl + .012 * Math.sin(2 * w) * amp + .05 * g * Math.sin(w + .6)); hip.b.position.z += s * (-.02 * S - .06 * c.rear);
     const sniff = c.sniff * Math.sin(t * 38) * .018, flex = g * Math.sin(w) * .22;
     { this.cuesta = damp(this.cuesta || 0, this.suelo ? clamp((this.suelo(this.pos.x + fx * .45 * sw, this.pos.z + fz * .45 * sw) - this.suelo(this.pos.x - fx * .45 * sw, this.pos.z - fz * .45 * sw)) / (.9 * sw), -.35, .35) : 0, 8, dt); }
-    this.rot(hip, -this.cuesta * .8 - .80 * S - .86 * c.rear + .05 * c.down + flex * .8, .05 * Math.sin(w) * amp + .25 * c.curl, .05 * Math.sin(w) * amp * (1 - g) + .10 * c.curl);
-    this.rot(this.spine, -.05 * S - .10 * c.rear + .04 * c.down - flex, -.06 * Math.sin(w) * amp + .50 * c.curl, 0);
-    this.rot(this.chest, .30 * S - .02 * c.rear + .20 * c.down - flex * .6, -.05 * Math.sin(w + .6) * amp + .55 * c.curl + c.lookYaw * .15, 0);
-    this.rot(this.neck, .42 * S + .34 * c.rear + .34 * c.down + .10 * c.crouch + flex * .5 + c.lookPitch * .45, c.lookYaw * .4 + .50 * c.curl, 0);
+    const arco = this.arco = damp(this.arco || 0, (1 - amp) * (1 - Math.max(S, c.rear, c.curl, c.down * .5)), 5, dt); hip.b.position.y += .035 * s * arco;
+    this.rot(hip, -.20 * arco - this.cuesta * .8 - .80 * S - .86 * c.rear + .05 * c.down + flex * .8, .05 * Math.sin(w) * amp + .25 * c.curl, .05 * Math.sin(w) * amp * (1 - g) + .10 * c.curl);
+    this.rot(this.spine, .14 * arco - .05 * S - .10 * c.rear + .04 * c.down - flex, -.06 * Math.sin(w) * amp + .50 * c.curl, 0);
+    this.rot(this.chest, .17 * arco + .30 * S - .02 * c.rear + .20 * c.down - flex * .6, -.05 * Math.sin(w + .6) * amp + .55 * c.curl + c.lookYaw * .15, 0);
+    this.rot(this.neck, -.12 * arco + .42 * S + .34 * c.rear + .34 * c.down + .10 * c.crouch + flex * .5 + c.lookPitch * .45, c.lookYaw * .4 + .50 * c.curl, 0);
     const gr = c.groom * Math.sin(t * 7.5);
     this.rot(this.head, .30 * S + .40 * c.rear + .16 * c.down + .24 * c.curl + sniff + c.lookPitch * .55 + .16 * gr + flex * .4, c.lookYaw * .45 + .35 * c.curl + .10 * c.groom * Math.sin(t * 2.1), .10 * c.lookYaw + .12 * c.groom * Math.sin(t * 2.1) + .15 * c.curl);
     const chew = c.chew * (.5 + .5 * Math.sin(t * 30)); this.rot(this.jaw, .20 * chew + .015 * c.sniff * Math.sin(t * 38));
     if (Math.random() < dt * .6) this.earT[Math.random() * 2 | 0] = (Math.random() - .5) * .7;
     ['L', 'R'].forEach((k, i) => { const n = this['ear' + k], x = i ? -1 : 1; this.rot(n, -.25 * c.ears - .55 * c.fold - .15 * run, damp(n.b.userData.y || 0, this.earT[i], 9, dt), -x * .35 * c.fold); n.b.userData.y = damp(n.b.userData.y || 0, this.earT[i], 9, dt); });
     for (const n of [hip, this.spine, this.chest, this.neck, this.head, this.jaw, this.earL, this.earR]) this.fk(n);
-    this.mouth.set(0, -.155 * s, .40 * s * (this.S.snout ?? 1)).multiplyScalar(this.hs || 1).applyQuaternion(this.head.q).add(this.head.g);
+    this.mouth.set(0, -.170 * s, .44 * s * (this.S.snout ?? 1)).multiplyScalar(this.hs || 1).applyQuaternion(this.head.q).add(this.head.g);
     // --- patas
     const lift = Math.max(S, c.rear);
     for (const l of this.legs) {
@@ -114,9 +115,9 @@ export class Animal {
         pole.set(l.x * .35, 0, -1); qF.setFromEuler(E.set(l.swing ? Math.sin(l.swing * Math.PI) * .9 : 0, 0, 0));
         if (lift > .02) {
           const a = t * 7.5 + (l.x > 0 ? 0 : .5), h = tH;
-          h.set(l.x * s * lerp(.07, .14, c.rear), -.13 * s, .0); if (c.rear > c.sit) h.set(l.x * .15 * s, -.28 * s, -.02 * s);
+          h.set(l.x * s * lerp(.07, .14, c.rear), -.13 * s, .0); if (c.rear > c.sit) h.set(l.x * .078 * s, -.43 * s, -.01 * s);
           h.x += c.groom * l.x * .05 * s * Math.cos(a); h.y += c.groom * s * (.10 + .15 * Math.sin(a)); h.z += c.groom * s * (.02 - .10 * Math.sin(a)); h.y += c.hold * s * .012 * Math.sin(t * 9);
-          h.applyQuaternion(qE.copy(this.head.q).slerp(qI, .45)).add(this.mouth); tg.lerp(h, lift); qE.setFromEuler(E.set(-.55 + c.groom * .5 * Math.sin(a) + c.rear * 1.2, -l.x * .75 * (1 - c.rear), 0)); qF.slerp(qE, lift);
+          h.applyQuaternion(qE.copy(this.head.q).slerp(qI, .45)).add(this.mouth); tg.lerp(h, lift); qE.setFromEuler(E.set(-.55 + c.groom * .5 * Math.sin(a) + c.rear * 1.2, -l.x * .75 * (1 - .30 * c.rear), 0)); qF.slerp(qE, lift);
         }
       }
       if (c.curl > .02) { tg.y = Math.max(tg.y, l.home.y); if (l.k === 'arm') { tg.z -= .06 * s * c.curl; tg.x -= l.x * .05 * s * c.curl; } }
