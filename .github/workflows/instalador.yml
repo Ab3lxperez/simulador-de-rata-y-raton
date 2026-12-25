@@ -1,0 +1,48 @@
+# Fabrica el instalador de Windows, lo instala, prueba el programa instalado y lo deja en Releases.
+# Se lanza al subir una etiqueta vX.Y.Z (la misma versión que escritorio/package.json).
+name: Instalador de Windows
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  instalador:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: escritorio
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: La etiqueta coincide con la versión
+        run: if ("v$(node -p "require('./package.json').version")" -ne $env:GITHUB_REF_NAME) { throw 'La versión de package.json no coincide con la etiqueta' }
+      - run: npm ci
+      - run: npm run instalador
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Instala y prueba el programa instalado
+        run: |
+          Start-Process -Wait -FilePath "salida\Rata-y-Raton-Instalador.exe" -ArgumentList '/S'
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'Rata y Raton.exe' | Select-Object -First 1
+          if (-not $exe) { throw 'No se ha instalado' }
+          Write-Host $exe.FullName
+          Get-Process | Where-Object { $_.Path -eq $exe.FullName } | Stop-Process -Force
+          $env:RATAS_PRUEBA = "$PWD\salida\prueba.png"
+          $p = Start-Process -PassThru -FilePath $exe.FullName
+          if (-not $p.WaitForExit(420000)) { $p.Kill(); throw 'La prueba no termina' }
+          Get-Content "$env:RATAS_PRUEBA.json"
+          if (-not (Get-Content "$env:RATAS_PRUEBA.json" | ConvertFrom-Json).bien) { throw 'El programa instalado no pasa la prueba' }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: prueba
+          path: escritorio/salida/prueba.png*
+      - name: Publica en Releases
+        run: gh release create $env:GITHUB_REF_NAME "salida\Rata-y-Raton-Instalador.exe" --title "Rata y Ratón $env:GITHUB_REF_NAME" --notes-file notas.md
+        env:
+          GH_TOKEN: ${{ github.token }}

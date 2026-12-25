@@ -32,7 +32,13 @@ Se lanzan de 1 a 500 por toque, sin tope. Su conducta depende de cuántas sean: 
 
 Se suelta de cría (6 cm), joven (17 cm) o adulta (31 cm). Crece mudando la piel, que deja en el suelo, hasta pasar de los 30 cm. Las crías se esconden de día; las medianas y adultas cazan a cualquier hora mientras tengan hambre. Comen bichitos y hormigas de pequeña, crías y ratones después, y ratas de adulta. Se enrolla en la presa, la sujeta con las patas y le inyecta veneno. Los roedores huyen, pero una rata adulta puede plantarle cara y matarla. Está en `web/escolopendra.js`; el modelo, en `blender/escolopendra.py`.
 
-## Abrirlo
+## Instalarlo en Windows
+
+**[Descargar el instalador](https://github.com/Ab3lxperez/simulador-de-rata-y-raton/releases/latest/download/Rata-y-Raton-Instalador.exe)**, abrirlo y listo: crea un acceso directo en el escritorio y funciona sin internet. No lleva firma de pago, así que Windows puede avisar; pulsa «Más información» y «Ejecutar de todas formas». F11 pone la pantalla completa.
+
+El programa está en `escritorio/` (Electron). Para sacar una versión nueva, sube el número en `escritorio/package.json` y en su `package-lock.json` (`npm version 1.0.1 --no-git-tag-version`) y empuja la etiqueta `v1.0.1`: GitHub fabrica el instalador, lo prueba y lo publica.
+
+## Abrirlo en el navegador
 
 La página carga modelos y texturas, así que necesita un servidor local (no funciona con doble clic) y conexión para descargar three.js:
 

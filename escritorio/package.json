@@ -1,0 +1,38 @@
+{
+  "name": "rata-y-raton",
+  "productName": "Rata y Ratón",
+  "version": "1.0.0",
+  "description": "Simulador de vida en 3D de ratas y ratones en un terrario",
+  "author": "Ab3lxperez",
+  "private": true,
+  "main": "principal.js",
+  "scripts": {
+    "preparar": "node preparar.js",
+    "start": "node preparar.js && electron .",
+    "instalador": "node preparar.js && electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "@fontsource/zilla-slab": "6.0.0",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "three": "0.180.0"
+  },
+  "build": {
+    "appId": "io.github.ab3lxperez.ratayraton",
+    "productName": "Rata y Raton",
+    "directories": { "output": "salida" },
+    "files": ["principal.js", "icono.png", "app/**"],
+    "electronLanguages": ["es", "en-US"],
+    "win": { "icon": "icono.ico", "target": "nsis" },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": "always",
+      "shortcutName": "Rata y Ratón",
+      "artifactName": "Rata-y-Raton-Instalador.exe",
+      "installerIcon": "icono.ico",
+      "uninstallerIcon": "icono.ico"
+    }
+  }
+}
