@@ -39,7 +39,7 @@ export class Animal {
     this.seg = this.tail[1].rest.length(); this.tp = this.tail.map(n => n.r0.clone()); this.tp.push(this.tp.at(-1).clone().add(V(0, 0, -this.seg))); this.tv = this.tp.map(p => p.clone());
     this.pos = V(); this.yaw = 0; this.speed = 0; this.phase = 0; this.gallop = 0; this.t = Math.random() * 99; this.ground = 0; this.belt = V();
     // postura objetivo (p) y actual (c)
-    this.p = { sit: 0, down: 0, rear: 0, curl: 0, crouch: 0, chew: 0, groom: 0, hold: 0, blink: 0, lookYaw: 0, lookPitch: 0, sniff: .3, ears: 0, fold: 0 };
+    this.p = { sit: 0, down: 0, rear: 0, curl: 0, crouch: 0, chew: 0, groom: 0, hold: 0, blink: 0, lookYaw: 0, lookPitch: 0, sniff: .3, ears: 0, fold: 0, lord: 0 };
     this.c = { ...this.p }; this.mouth = V(); this.handMid = V(); this.fat = 0; this.nextBlink = 2; this.blinkT = 0; this.earT = [0, 0];
   }
   // hebras reales (detalle alto): sustituyen a los pelos de guarda; las capas quedan como subpelo
@@ -100,11 +100,11 @@ export class Animal {
     hip.b.position.y += s * (-.05 * S - .12 * c.rear - .10 * c.crouch - .13 * c.curl + .012 * Math.sin(2 * w) * amp + .05 * g * Math.sin(w + .6)); hip.b.position.z += s * (-.02 * S - .06 * c.rear);
     const sniff = c.sniff * Math.sin(t * 38) * .018, flex = g * Math.sin(w) * .22;
     { this.cuesta = damp(this.cuesta || 0, this.suelo ? clamp((this.suelo(this.pos.x + fx * .45 * sw, this.pos.z + fz * .45 * sw) - this.suelo(this.pos.x - fx * .45 * sw, this.pos.z - fz * .45 * sw)) / (.9 * sw), -.35, .35) : 0, 8, dt); }
-    const arco = this.arco = damp(this.arco || 0, (1 - amp) * (1 - Math.max(S, c.rear, c.curl, c.down * .5)), 5, dt); hip.b.position.y += .035 * s * arco;
-    this.rot(hip, -.20 * arco - this.cuesta * .8 - .80 * S - .86 * c.rear + .05 * c.down + flex * .8, .05 * Math.sin(w) * amp + .25 * c.curl, .05 * Math.sin(w) * amp * (1 - g) + .10 * c.curl);
-    this.rot(this.spine, .14 * arco - .05 * S - .10 * c.rear + .04 * c.down - flex, -.06 * Math.sin(w) * amp + .50 * c.curl, 0);
-    this.rot(this.chest, .17 * arco + .30 * S - .02 * c.rear + .20 * c.down - flex * .6, -.05 * Math.sin(w + .6) * amp + .55 * c.curl + c.lookYaw * .15, 0);
-    this.rot(this.neck, -.12 * arco + .42 * S + .34 * c.rear + .34 * c.down + .10 * c.crouch + flex * .5 + c.lookPitch * .45, c.lookYaw * .4 + .50 * c.curl, 0);
+    const arco = this.arco = damp(this.arco || 0, (1 - amp) * (1 - Math.max(S, c.rear, c.curl, c.down * .5)), 5, dt); hip.b.position.y += .035 * s * arco + .045 * s * c.lord;
+    this.rot(hip, .30 * c.lord - .20 * arco - this.cuesta * .8 - .80 * S - .86 * c.rear + .05 * c.down + flex * .8, .05 * Math.sin(w) * amp + .25 * c.curl, .05 * Math.sin(w) * amp * (1 - g) + .10 * c.curl);
+    this.rot(this.spine, -.30 * c.lord + .14 * arco - .05 * S - .10 * c.rear + .04 * c.down - flex, -.06 * Math.sin(w) * amp + .50 * c.curl, 0);
+    this.rot(this.chest, -.10 * c.lord + .17 * arco + .30 * S - .02 * c.rear + .20 * c.down - flex * .6, -.05 * Math.sin(w + .6) * amp + .55 * c.curl + c.lookYaw * .15, 0);
+    this.rot(this.neck, -.34 * c.lord - .12 * arco + .42 * S + .34 * c.rear + .34 * c.down + .10 * c.crouch + flex * .5 + c.lookPitch * .45, c.lookYaw * .4 + .50 * c.curl, 0);
     const gr = c.groom * Math.sin(t * 7.5);
     this.rot(this.head, .30 * S + .40 * c.rear + .16 * c.down + .24 * c.curl + sniff + c.lookPitch * .55 + .16 * gr + flex * .4, c.lookYaw * .45 + .35 * c.curl + .10 * c.groom * Math.sin(t * 2.1), .10 * c.lookYaw + .12 * c.groom * Math.sin(t * 2.1) + .15 * c.curl);
     const chew = c.chew * (.5 + .5 * Math.sin(t * 30)); this.rot(this.jaw, .20 * chew + .015 * c.sniff * Math.sin(t * 38));

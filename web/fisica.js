@@ -44,7 +44,7 @@ export function crearFisica(W) {
     for (const a of L) { a.toca = 0; a.sm = a.sw; mundo(a); a.px = a.pos.x; a.pz = a.pos.z; a.pw = a.yaw; }
     for (let it = 0; it < 5; it++) {
       for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
-        const a = L[i], b = L[j], lim = 1.25 * (a.sw * (a.hs || 1) + b.sw * (b.hs || 1)); if (Math.abs(a.pos.x - b.pos.x) > lim || Math.abs(a.pos.z - b.pos.z) > lim) continue; let P = .004, A, B; const bl = a.cria && b.cria ? .74 : a.cria || b.cria ? .95 : .98;     // las crías se amontonan
+        const a = L[i], b = L[j]; if (a.monta === b || b.monta === a) continue; const lim = 1.25 * (a.sw * (a.hs || 1) + b.sw * (b.hs || 1)); if (Math.abs(a.pos.x - b.pos.x) > lim || Math.abs(a.pos.z - b.pos.z) > lim) continue; let P = .004, A, B; const bl = a.cria && b.cria ? .74 : a.cria || b.cria ? .95 : .98;     // las crías se amontonan
         for (const e of a.esf) for (const f of b.esf) { const R = (e.r + f.r) * bl, dy = e.wy - f.wy; if (Math.abs(dy) >= R) continue; const q = Math.sqrt(R * R - dy * dy) - Math.hypot(e.wx - f.wx, e.wz - f.wz); if (q > P) { P = q; A = e; B = f; } }
         if (!A) continue; const ms = Math.min(a.sw, b.sw); a.sm = Math.min(a.sm, ms); b.sm = Math.min(b.sm, ms); let nx = A.wx - B.wx, nz = A.wz - B.wz, l = Math.hypot(nx, nz); if (l < 1e-3) { nx = Math.cos(a.yaw); nz = -Math.sin(a.yaw); l = 1; } nx /= l; nz /= l;
         const wa = peso(a), wb = peso(b), ax = A.wx - a.pos.x, az = A.wz - a.pos.z, bx = B.wx - b.pos.x, bz = B.wz - b.pos.z, D = wa * brazo(a, nx, nz, ax, az) + wb * brazo(b, nx, nz, bx, bz); if (!D) continue;

@@ -9,6 +9,7 @@ import { strandVolume } from './pelaje.js';
 import { crearFisica, esferas, hueco as roce } from './fisica.js';
 import { Camara } from './camara.js';
 import { crearVida, AFORO } from './vida.js';
+import { crearRestos, fase } from './restos.js';
 import { crearHormigas, HORMIGAS } from './hormigas.js';
 import { buildWorld, foodFactory, FOODS, HALF } from './mundo.js';
 
@@ -49,18 +50,19 @@ function crecer(a) {                                    // aplica el tamaño y l
   S.reach = B.reach * g; S.r = B.r * g; S.walk = B.walk * (.35 + .65 * g); S.run = B.run * (.35 + .65 * g); S.eat = B.eat * (.45 + .55 * g); S.g = B.g * g ** 2.6; if (a.w) a.w *= S.g / w0;
 }
 let vida; const todos = () => vida.muertos.length ? [...list(), ...vida.muertos] : list();
-let Fis, horm, lupa = null; const TRAY = [HORMIGAS, ...FOODS], TECLA = [...FOODS, HORMIGAS]; let cuantas = 10;
+let restos, Fis, horm, lupa = null; const TRAY = [HORMIGAS, ...FOODS], TECLA = [...FOODS, HORMIGAS]; let cuantas = 10;
 const NADIE = { pos: new THREE.Vector3(99, 0, 99), S: { r: 0 }, free: true, speed: 0, sw: 1, act: null };
 const adulto = a => a.bio >= 1, nido = a => a.bio < .28, crias = m => list().filter(c => (c.nodriza || c.madre) === m.id && nido(c)), near = (a, f) => list().filter(o => o !== a && f(o)).sort((x, y) => dist(a.pos, x.pos) - dist(a.pos, y.pos))[0];
 Object.defineProperties(Animal.prototype, { other: { get() { return near(this, o => !o.free) || near(this, () => true) || NADIE; } }, rival: { get() { return near(this, o => o.kind !== this.kind && adulto(o)) || near(this, o => o.kind !== this.kind) || NADIE; } } });
 
 async function init() {
-  const [tx, g1, g2, g3] = await Promise.all([Promise.all(names.map(tex)), GL.loadAsync('rata.glb'), GL.loadAsync('raton.glb'), GL.loadAsync('hormiga.glb')]);
+  const [tx, g1, g2, g3, g4] = await Promise.all([Promise.all(names.map(tex)), GL.loadAsync('rata.glb'), GL.loadAsync('raton.glb'), GL.loadAsync('hormiga.glb'), GL.loadAsync('huesos.glb')]);
   T = Object.fromEntries(names.map((n, i) => [n, tx[i]])); const strand = strandVolume(); T.food.wrapS = T.food.wrapT = THREE.ClampToEdgeWrapping;
   W = buildWorld(scene, renderer, T, low); makeFood = foodFactory(T);
   Fis = crearFisica(W); const venas = veinTexture(); kits = { rata: { gltf: g1, tex: { pelt: T.ratfur, skin: T.skin, tail: T.tail, strand, venas } }, raton: { gltf: g2, tex: { pelt: T.mousefur, skin: T.skin, tail: T.tail, strand, venas } } };
-  horm = crearHormigas({ scene, gltf: g3, W, Fis, foods, list, remove, log: s => log(s), color: CRUMB, art, chillido: a => squeak(a, .7) });
-  vida = crearVida({ A, list, scene, go, pose, wait, face, interrupt, squeak, log: s => log(s), spawn, crecer, refrescar, store, freeSpot, crumb, foods, Fis, crias, adulto, nido, parientes, alMorir: a => { if (follow === a) setFollow(null); } });
+  horm = crearHormigas({ scene, gltf: g3, W, Fis, foods, carne: () => vida.muertos.map(a => a.carne).filter(Boolean), list, remove, log: s => log(s), color: CRUMB, art, chillido: a => squeak(a, .7) });
+  restos = crearRestos({ scene, gltf: g4, Fis });
+  vida = crearVida({ restos, carrona, alIrse: a => { if (follow === a) setFollow(null); }, A, list, scene, go, pose, wait, face, interrupt, squeak, log: s => log(s), spawn, crecer, refrescar, store, freeSpot, crumb, foods, Fis, crias, adulto, nido, parientes, alMorir: () => { } });
   for (const f of Object.values(FUNDADORES)) spawn(f);
   home(); detail(alto); restore(); buildUI(); $('carga').remove(); document.body.classList.add('lista'); renderer.setAnimationLoop(frame);
   for (const [id, x, z] of born ? [] : [['pienso', .3, .4], ['pipas', 2.0, 2.4]]) drop(FOODS.find(f => f.id === id), x, z, .4);
@@ -82,7 +84,9 @@ function drop(def, x, z, h = 2.6) {
 function remove(f) { const i = foods.indexOf(f); if (i >= 0) foods.splice(i, 1); scene.remove(f.o); f.gone = true; f.o.traverse(m => m.geometry?.dispose()); }
 const cGeo = new THREE.TetrahedronGeometry(.018);
 function crumb(p, c) { if (crumbs.length > 90) scene.remove(crumbs.shift().o); const o = new THREE.Mesh(cGeo, new THREE.MeshStandardMaterial({ color: c, roughness: .9 })); o.position.copy(p); o.scale.setScalar(rnd(.6, 1.5)); scene.add(o); crumbs.push({ o, v: new THREE.Vector3(rnd(-.4, .4), rnd(.1, .6), rnd(-.4, .4)), t: 0 }); }
-const CRUMB = { queso: 0xe9c860, manzana: 0xf3e6b8, nuez: 0xb98a55, pipas: 0xcfc4ae, pienso: 0xa9824f, arandanos: 0x4b3d70 };
+const CRUMB = { queso: 0xe9c860, manzana: 0xf3e6b8, nuez: 0xb98a55, pipas: 0xcfc4ae, pienso: 0xa9824f, arandanos: 0x4b3d70, carne: 0x6a2418 };
+// el cuerpo como comida para las hormigas: cada bocado acelera la descomposición
+function carrona(a) { const o = new THREE.Group(), m = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12)), c = restos.centro(a, new THREE.Vector3()), R = .62 * a.sw; m.scale.set(.42, .40, .86); o.add(m); o.position.copy(c); o.rotation.y = a.yaw; o.scale.setScalar(R); o.updateMatrixWorld(true); let left = 1; return { def: { id: 'carne', kcal: 30 * a.sw ** 1.5 + 6, size: R, fat: 1 }, o, rest: true, v: { }, get x() { return o.position.x; }, get z() { return o.position.z; }, get left() { return left; }, set left(v) { a.horas = Math.min(64, a.horas + (left - v) * 34); left = v; } }; }
 function physFood(dt) {
   for (const f of foods) { f.age += dt; const p = f.o.position, R = f.def.size * .55 * Math.cbrt(f.left); f.o.scale.setScalar(f.def.size * (.35 + .65 * Math.cbrt(f.left))); if (f.held) continue; if (Fis.empujar(f, list(), R)) { const q = legal(p.x, p.z); if (Math.hypot(q.x - p.x, q.z - p.z) > .3) { q.x = p.x; q.z = p.z; } p.x = q.x; p.z = q.z; p.y = Math.max(p.y, R + Fis.suelo(p.x, p.z)); f.rest = false; }
     for (const o of foods) if (o !== f && !o.held) { const q = o.o.position, m = (R + o.def.size * .55 * Math.cbrt(o.left)) * .8, x = p.x - q.x, z = p.z - q.z, e = Math.hypot(x, z) || .01; if (e < m && Math.abs(p.y - q.y) < m) { p.x += x / e * (m - e) * .5; p.z += z / e * (m - e) * .5; } }
@@ -95,7 +99,7 @@ function physFood(dt) {
 }
 
 // ---------- conducta: cada acción es un generador ----------
-const POSE0 = { sit: 0, down: 0, rear: 0, curl: 0, crouch: 0, chew: 0, groom: 0, hold: 0, blink: 0, lookYaw: 0, lookPitch: 0, sniff: .3, ears: 0, fold: 0 };
+const POSE0 = { sit: 0, down: 0, rear: 0, curl: 0, crouch: 0, chew: 0, groom: 0, hold: 0, blink: 0, lookYaw: 0, lookPitch: 0, sniff: .3, ears: 0, fold: 0, lord: 0 };
 const pose = (a, o = {}) => Object.assign(a.p, POSE0, o);
 function* wait(t) { while (t > 0) t -= yield; }
 function face(a, tx, tz, dt, k = 5) { const e = wrap(Math.atan2(tx - a.pos.x, tz - a.pos.z) - a.yaw); a.yaw += clamp(e, -k * dt, k * dt); return Math.abs(e); }
@@ -140,7 +144,7 @@ function* eat(a, f) {
   f.held = null; f.by = null; if (f.left <= .02) { remove(f); a.trust = Math.min(100, a.trust + 2.5); log(`${a.name} se ha terminado ${art(f.def)}.`); } else { f.rest = false; f.v.set(0, 0, 0); f.w.set(0, 0, 0); }
   pose(a, { sit: .6, groom: .8 }); a.state = 'Se relame'; yield* wait(1.4);
 }
-const art = d => ({ queso: 'el queso', manzana: 'la manzana', nuez: 'la nuez', pipas: 'la pipa', pienso: 'el pienso', arandanos: 'el arándano' })[d.id];
+const art = d => ({ queso: 'el queso', manzana: 'la manzana', nuez: 'la nuez', pipas: 'la pipa', pienso: 'el pienso', arandanos: 'el arándano', carne: 'un cadáver' })[d.id];
 function feed(a, d, part) { const k = d.kcal * part / a.S.eat * (a.kind === 'raton' ? 1 : 1.25), n = a.n; n.comida = Math.min(100, n.comida + k); n.agua = Math.min(100, n.agua + d.water * part / a.S.eat * .7); n.animo = Math.min(100, n.animo + d.mood * part); n.salud = clamp(n.salud + d.health * part, 0, 100); a.w += a.S.g * .0004 * k * d.fat * (n.comida > 75 ? 3.2 : a.w < .92 * a.S.g ? 2.4 : .8); }
 function safeSpot(a) { let b = null, bs = -1; for (let i = 0; i < 14; i++) { const c = freeSpot(a), s = dist(c, a.rival.pos) - dist(c, a.pos) * .3; if (s > bs) { bs = s; b = c; } } return b; }
 function freeSpot(a) { for (let i = 0; i < 30; i++) { const c = { x: rnd(-5.1, 5.1), z: rnd(-3.1, 3.1) }; if (W.obstacles.every(o => dist(c, o) > o.r + a.S.r + .3)) return c; } return { x: 0, z: 1 }; }
@@ -183,16 +187,30 @@ function* sleep(a) {
 // ---------- reproducción ----------
 const lista = f => f.sex === 'h' && adulto(f) && !f.gest && f.celo <= 0 && !f.asleep && !f.free && f.n.comida > 40 && f.n.agua > 30 && f.n.energia > 28 && f.n.salud > 60 && f.n.animo > 45;
 const novia = m => m.sex === 'm' && adulto(m) && m.n.salud > 60 && list().find(f => f.kind === m.kind && lista(f) && !parientes(m, f) && !f.pareja);
+// Cortejo como el de los roedores reales: él la sigue y la huele, ella corre a saltitos y se para, montas de un segundo y aseo de ambos
 function* cortejo(m, f) {
-  m.state = `Corteja a ${f.name}`; m.pareja = f; f.pareja = m; pose(m, { sniff: 1, ears: .4 }); let ok = false;
+  m.state = `Corteja a ${f.name}`; m.pareja = f; f.pareja = m; pose(m, { sniff: 1, ears: .4 }); let ok = false; const sigue = () => f.deja && f.pareja === m;
+  const tras = function* (t) { while (t > 0 && f.corre && sigue()) { const s0 = t, r = go(m, () => f.pos, { run: true, stop: .3, con: f, max: t }); while (true) { const dt = yield; t -= dt; if (r.next(dt).done || t <= 0) break; } if (s0 === t) t -= yield; } m.speed = 0; };
   try {
-    if (!(yield* go(m, () => f.asleep || f.free ? null : f.pos, { stop: .3, con: f, max: 9 }))) return; interrupt(f, dejarse(f, m)); squeak(m, .5); let t = 2.2; while (t > 0) { const dt = yield; t -= dt; face(m, f.pos.x, f.pos.z, dt); m.p.sniff = 1; }
-    f.corre = freeSpot(f); m.state = `Persigue a ${f.name}`; t = 3.2; while (t > 0 && f.corre) { const s0 = t; const r = go(m, () => f.pos, { run: true, stop: .3, con: f, max: 3.2 }); while (true) { const dt = yield; t -= dt; if (r.next(dt).done || t <= 0) break; } if (s0 === t) break; } m.speed = 0;
-    yield* go(m, () => f.pos, { stop: .3, con: f, max: 5 }); m.state = `Se acurruca con ${f.name}`; f.juntos = true; t = 4.5; while (t > 0) { const dt = yield; t -= dt; face(m, f.pos.x, f.pos.z, dt); pose(m, { crouch: .4, chew: .7, blink: .5, down: .15, sniff: .4 }); }
-    ok = f.pareja === m && lista({ ...f, sex: f.sex, bio: f.bio, n: f.n, gest: f.gest, celo: f.celo, asleep: false, free: false });
-  } finally { if (ok) { f.gest = 1e-3; f.papa = m.id; f.n.animo = Math.min(100, f.n.animo + 12); m.n.animo = Math.min(100, m.n.animo + 12); log(`${m.name} y ${f.name} han formado pareja. ¡${f.name} espera crías!`); } if (f.pareja === m) f.pareja = null; m.pareja = null; f.corre = null; }
+    if (!(yield* go(m, () => f.asleep || f.free ? null : f.pos, { stop: .3, con: f, max: 9 }))) return; f.deja = 1; interrupt(f, dejarse(f, m)); f.deja = 1; squeak(m, .5); m.state = `Olfatea a ${f.name}`; let t = 2.4; while (t > 0 && sigue()) { const dt = yield; t -= dt; face(m, f.pos.x, f.pos.z, dt); pose(m, { sniff: 1, chew: .5, down: .15, ears: .4 }); }
+    const veces = 3; for (let k = 0; k < veces && sigue(); k++) {
+      f.corre = freeSpot(f); m.state = `Persigue a ${f.name}`; yield* tras(k ? 1.8 : 3.4); f.corre = null; if (!sigue()) return; f.fase = 'espera'; m.state = `Se acerca a ${f.name}`;
+      if (!(yield* go(m, () => V3.set(f.pos.x - Math.sin(f.yaw) * .9 * f.sw, 0, f.pos.z - Math.cos(f.yaw) * .9 * f.sw), { stop: .12, con: f, max: 4 })) && dist(m.pos, f.pos) > 1.5 * f.sw) continue; if (!sigue()) return;
+      m.speed = 0; m.monta = f; f.monta = m; f.fase = 'quieta'; m.state = `Se aparea con ${f.name}`; t = 0; const x0 = m.pos.x, z0 = m.pos.z;
+      while (t < 2.1 && sigue()) { const dt = yield; t += dt; const e = Math.min(1, t / .55), s = e * e * (3 - 2 * e), atr = (t > 1.7 ? .74 + (t - 1.7) * .9 : .74) * (.35 * m.sw + .65 * f.sw), tx = f.pos.x - Math.sin(f.yaw) * atr, tz = f.pos.z - Math.cos(f.yaw) * atr; m.pos.x = lerp3(x0, tx, s); m.pos.z = lerp3(z0, tz, s); m.yaw += clamp(wrap(f.yaw - m.yaw), -8 * dt, 8 * dt); m.speed = 0; pose(m, t < 1.7 ? { rear: .56 * s, hold: .3, down: .5, blink: .35, ears: .5, sniff: .2 } : { rear: .15, ears: .3 }); }
+      m.monta = f.monta = null; if (!sigue()) return; ok = k === veces - 1 || ok; f.fase = 'asea'; m.state = 'Se asea'; t = 2.6; pose(m, { groom: .8, sit: .8, fold: .3 }); while (t > 0) { const dt = yield; t -= dt; m.speed = 0; }
+    }
+    if (!ok) return; f.fase = 'juntos'; yield* go(m, () => f.pos, { stop: .3, con: f, max: 4 }); m.state = `Se acurruca con ${f.name}`; t = 4; while (t > 0 && sigue()) { const dt = yield; t -= dt; face(m, f.pos.x, f.pos.z, dt); pose(m, { crouch: .4, chew: .7, blink: .5, down: .15, sniff: .4 }); }
+  } finally { m.monta = f.monta = null; if (ok) { f.gest = 1e-3; f.papa = m.id; f.n.animo = Math.min(100, f.n.animo + 12); m.n.animo = Math.min(100, m.n.animo + 12); log(`${m.name} y ${f.name} han formado pareja. ¡${f.name} espera crías!`); } if (f.pareja === m) f.pareja = null; m.pareja = null; f.corre = null; f.fase = ''; }
 }
-function* dejarse(f, m) { let t = 0; f.juntos = false; while (f.pareja === m && t < 24) { if (f.corre) { f.state = 'Se hace de rogar'; yield* go(f, f.corre, { run: true, stop: .4, max: 3 }); f.corre = null; } const dt = yield; t += dt; f.speed = 0; f.state = f.juntos ? `Se acurruca con ${m.name}` : 'Se deja cortejar'; face(f, m.pos.x, m.pos.z, dt); pose(f, f.juntos ? { crouch: .5, blink: .6, fold: .3 } : { sniff: 1 }); } }
+const V3 = new THREE.Vector3(), lerp3 = THREE.MathUtils.lerp;
+function* dejarse(f, m) {
+  let t = 0; f.fase = ''; f.deja = 1; try { while (f.pareja === m && t < 70) {
+    if (f.corre) { f.state = 'Se hace de rogar'; pose(f, { ears: .8 }); yield* go(f, f.corre, { run: true, stop: .4, max: 1.9 }); f.corre = null; f.speed = 0; }
+    const dt = yield; t += dt; f.speed = 0; if (f.fase === 'quieta') { f.state = `Se aparea con ${m.name}`; pose(f, { lord: 1, crouch: .55, ears: .5 + .5 * Math.sin(f.t * 34), fold: .3, sniff: .1, blink: .2 }); continue; }
+    if (f.fase === 'espera') { f.state = 'Se queda quieta'; pose(f, { crouch: .4, ears: .5 + .5 * Math.sin(f.t * 34), sniff: .4 }); continue; } if (f.fase === 'asea') { f.state = 'Se asea'; pose(f, { groom: .7, sit: .75, fold: .3 }); continue; }
+    f.state = f.fase === 'juntos' ? `Se acurruca con ${m.name}` : 'Se deja cortejar'; face(f, m.pos.x, m.pos.z, dt); pose(f, f.fase === 'juntos' ? { crouch: .5, blink: .6, fold: .3 } : { sniff: 1 }); } } finally { f.deja = 0; }
+}
 function* parto(f) {
   if (!f.free) { f.state = 'Busca el nido'; pose(f); yield* entrar(f); } f.state = 'Está de parto'; pose(f, { crouch: .7, curl: .45, down: .5, blink: .35 }); f.asleep = false; const papa = A[f.papa] || { id: f.papa, genes: f.genes }, k = 2 + Math.random() * (f.obeso + f.flaco > .5 ? 1.2 : 3.4) | 0; let n = 0; f.gest = 0; f.celo = 36;
   for (let i = 0; i < k; i++) { yield* wait(1.6); const c = spawn(hijo(f, papa, list().map(a => a.name))), h = lecho(c); c.place(h.x, h.z, h.yaw); c.free = true; c.cria = true; c.casa = h; squeak(c, .4); n++; }
@@ -287,7 +305,7 @@ function step(real) {
       { let dw = a.yaw - w0; if (a.ew && dw * a.ew < 0) dw *= 1 - .9 * Math.min(1, Math.abs(a.ew) * 1.6); a.gira = a.treadmill ? dw / dt : (a.gira || 0) + (dw / dt - (a.gira || 0)) * (1 - Math.exp(-dt / .07)); a.yaw = w0 + a.gira * dt; }           // no gira contra el cuerpo que toca
       if (!a.treadmill) { let vx = Math.sin(a.yaw) * a.speed, vz = Math.cos(a.yaw) * a.speed; const cn = vx * (a.ex || 0) + vz * (a.ez || 0); if (cn < 0) { const e2 = Math.max(.05, a.ex * a.ex + a.ez * a.ez), c = cn / e2 * Math.min(1, Math.sqrt(e2) * 1.4); vx -= c * a.ex; vz -= c * a.ez; } a.pos.x += vx * dt; a.pos.z += vz * dt; const z = Fis.zona(a.pos.x, a.pos.z); a.zona = a.kind === 'raton' && z !== 'tronco' ? z : ''; a.pos.y += (a.suelo(a.pos.x, a.pos.z) - a.pos.y) * Math.min(1, 12 * dt); a.ground = a.pos.y; a.belt.set(0, 0, 0); }
     }
-    const L = list(); for (const a of L) if (!a.esf) { a.update(1e-3, sv); esferas(a); } Fis.resolver(todos(), dt); for (const a of vida.muertos) { a.pos.y += (Fis.suelo(a.pos.x, a.pos.z) - a.pos.y) * Math.min(1, 12 * dt); a.ground = a.pos.y; a.update(dt, sv); esferas(a); }
+    const L = list(); for (const a of L) if (!a.esf) { a.update(1e-3, sv); esferas(a); } Fis.resolver(todos(), dt); for (const a of vida.muertos) { a.U.uSun.value.copy(sv); if (a.roll >= 1 && (a.reposo = (a.reposo || 0) + dt) > 2.5) { a.group.position.y = a.pos.y + a.alza() - (a.hunde || 0); continue; } a.pos.y += (Fis.suelo(a.pos.x, a.pos.z) - a.pos.y) * Math.min(1, 12 * dt); a.ground = a.pos.y; a.update(dt, sv); esferas(a); }
     for (const a of L) { a.prieto = Math.max(0, (a.prieto || 0) - dt); a.apr = (a.apr || 1) + ((a.prieto ? .62 : 1) - (a.apr || 1)) * Math.min(1, 3 * dt); a.quieto = !a.speed; a.update(dt, sv); esferas(a);
       for (const f of foods) if (f.held === a) { f.o.position.lerp(f.mouth ? a.mouthW : tv.copy(a.handMid).lerp(a.mouthW, .35), Math.min(1, 14 * dt)); f.o.rotation.y += dt * .6; }
     } }
@@ -321,11 +339,11 @@ function draw() {
   // reparto de calidad: detalle completo para los que más se ven; los que quedan fuera del encuadre no se dibujan
   cam.updateMatrixWorld(); vis.setFromProjectionMatrix(pvm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const cola = todos().map(a => [a, cam.position.distanceTo(a.pos)]).sort((x, y) => x[1] / x[0].sw - y[1] / y[0].sw); let i = 0;
   for (const [a, d] of cola) { bola.center.copy(a.pos).y += .4 * a.sw; bola.radius = 2.2 * a.sw; if (!(a.group.visible = vis.intersectsSphere(bola))) continue; const pr0 = i++ < 3 ? 1 : i < 7 ? .5 : i < 12 ? .3 : .16;  if (alto) a.setShells(pr0 < .2 ? 5 : pr0 < 1 || d / a.sw > 13 ? 8 : 14); a.U.uFot.value = (a.U.uFot.value + 1) % 32; a.U.uPix.value = 2 * Math.tan(cam.fov * Math.PI / 360) / (alto ? post.sy : renderer.domElement.height); a.lod(d, frac * pr0, a.U.uPix.value); }
-  const HV = horm.dibuja(cam, 2 * Math.tan(cam.fov * Math.PI / 360) / (alto ? post.sy : renderer.domElement.height));
+  restos.dibuja(vida.muertos, performance.now() / 1000); const HV = horm.dibuja(cam, 2 * Math.tan(cam.fov * Math.PI / 360) / (alto ? post.sy : renderer.domElement.height));
   if (!alto) return renderer.render(scene, cam);
   // enfoque: el animal seguido o el más centrado, con el cuerpo entero (y sus vecinos próximos) dentro de la zona nítida
   cam.updateMatrixWorld(); sunV.copy(W.sun.position).normalize().transformDirection(cam.matrixWorldInverse); let suj = null, best = 1e9; const z = a => -tv.copy(a.pos).setY(a.pos.y + .4 * a.sw).applyMatrix4(cam.matrixWorldInverse).z;
-  for (const a of list()) { if (!a.group.visible) continue; const d = z(a), c = Math.hypot(tv.x, tv.y) / d + (follow === a ? -9 : 0) - .5 * a.sw / d; if (d > .2 && c < best) { best = c; suj = a; } }
+  for (const a of todos()) { if (!a.group.visible) continue; const d = z(a), c = Math.hypot(tv.x, tv.y) / d + (follow === a ? -9 : 0) - .5 * a.sw / d; if (d > .2 && c < best) { best = c; suj = a; } }
   const zo = -tv.copy(orbit.target).applyMatrix4(cam.matrixWorldInverse).z, zs = suj ? z(suj) : zo, m = suj ? 1.3 * suj.sw : .5; let n0 = zs - m, n1 = zs + m; for (const a of todos()) if (a.group.visible) { const d = z(a); if (d > zs * .6 && d < zs * 1.7) { n0 = Math.min(n0, d - 1.3 * a.sw); n1 = Math.max(n1, d + 1.3 * a.sw); } }
   if (lupa) { const d = -tv.copy(lupa.pos).applyMatrix4(cam.matrixWorldInverse).z; n0 = d - .8 * lupa.L; n1 = d + .9 * lupa.L; }
   n0 = Math.max(.1, n0); if (!banda.y || post.n < 2) banda.set(n0, n1); else { banda.x += (n0 - banda.x) * .15; banda.y += (n1 - banda.y) * .15; }
@@ -347,7 +365,7 @@ function buildUI() {
   $('bandeja').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !drag?.used) pickFood(b.dataset.f); });
   addEventListener('keydown', e => { if (e.target.closest?.('button') && (e.key === ' ' || e.key === 'Enter')) return; const i = +e.key - 1; if (TECLA[i]) pickFood(TECLA[i].id); else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (sel) give(sel, freeSpot(list()[0] || NADIE)); } else if (e.key === 'Escape') { sel = null; setFollow(null); showSel(); } });
   let dn = null; const cv = renderer.domElement; cv.addEventListener('pointerdown', e => dn = { x: e.clientX, y: e.clientY, t: performance.now() });
-  cv.addEventListener('pointerup', e => { if (!dn || Math.hypot(e.clientX - dn.x, e.clientY - dn.y) > 7 || performance.now() - dn.t > 500) return; const a = hitAnimal(e.clientX, e.clientY); if (!sel && horm.n) { aim(e.clientX, e.clientY); let b = null, bd = 1; for (const h of horm.lista) { const q = ray.ray.distanceToPoint(h.pos) / Math.max(.6 * h.L, .014 * cam.position.distanceTo(h.pos)); if (h.group.visible && q < bd) { bd = q; b = h; } } if (b && (!a || b.vic === a || cam.position.distanceTo(b.pos) < cam.position.distanceTo(a.pos))) return verHormiga(b); } if (a && !sel) return pet(a); const p = hit(e.clientX, e.clientY); if (sel && p) give(sel, p); else if (!sel) hint('Elige primero un alimento de la bandeja.'); });
+  cv.addEventListener('pointerup', e => { if (!dn || Math.hypot(e.clientX - dn.x, e.clientY - dn.y) > 7 || performance.now() - dn.t > 500) return; const a = hitAnimal(e.clientX, e.clientY); if (!a && !sel) { const m = vida.muertos.find(m => ray.ray.distanceToPoint(restos.centro(m, tv)) < Math.max(.5 * m.sw, .2)); if (m) { setFollow(m); return log(`${m.name}: ${fase(m)}.`); } } if (!sel && horm.n) { aim(e.clientX, e.clientY); let b = null, bd = 1; for (const h of horm.lista) { const q = ray.ray.distanceToPoint(h.pos) / Math.max(.6 * h.L, .014 * cam.position.distanceTo(h.pos)); if (h.group.visible && q < bd) { bd = q; b = h; } } if (b && (!a || b.vic === a || cam.position.distanceTo(b.pos) < cam.position.distanceTo(a.pos))) return verHormiga(b); } if (a && !sel) return pet(a); const p = hit(e.clientX, e.clientY); if (sel && p) give(sel, p); else if (!sel) hint('Elige primero un alimento de la bandeja.'); });
   $('cuantas').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { cuantas = +b.dataset.n; showSel(); } });
   $('verh').addEventListener('click', () => verHormiga(otraHormiga())); $('quitah').addEventListener('click', () => { const l = lupa; horm.vaciar(); if (l) setFollow(null); paint(); log('Las hormigas ya no están en el terrario.'); store(); });
   $('ritmo').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { speed = +b.dataset.v; showSpeed(); } }); $('sonido').addEventListener('click', e => { sound = !sound; e.currentTarget.setAttribute('aria-pressed', sound); if (sound) { audio(); list()[0] && squeak(list()[0], .6); } });
@@ -383,10 +401,10 @@ function squeak(a, v) { if (!sound) return; const c = audio(), t = c.currentTime
 function crunch(a) { if (!sound) return; const c = audio(), b = c.createBuffer(1, 900, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < 900; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / 900) ** 3; const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = b; f.type = 'bandpass'; f.frequency.value = a.kind === 'rata' ? 2300 : 4200; g.gain.value = .11; s.connect(f).connect(g).connect(c.destination); s.start(); }
 
 // ---------- guardar / recuperar ----------
-const snap = () => ({ clock, speed, horm: horm.guardar(), a: Object.fromEntries(Object.entries(A).map(([k, a]) => [k, { n: { ...a.n }, w: a.w, age: a.age, trust: a.trust, x: a.pos.x, z: a.pos.z, kind: a.kind, name: a.name, sex: a.sex, genes: a.genes, bio: a.bio, madre: a.madre, padre: a.padre, gest: a.gest, papa: a.papa, celo: a.celo, ...vida.guarda(a) }])), cronica: vida.cronica, foods: foods.map(f => [f.def.id, +f.x.toFixed(2), +f.z.toFixed(2), +f.left.toFixed(2)]) });
+const snap = () => ({ clock, speed, horm: horm.guardar(), a: Object.fromEntries(Object.entries(A).map(([k, a]) => [k, { n: { ...a.n }, w: a.w, age: a.age, trust: a.trust, x: a.pos.x, z: a.pos.z, kind: a.kind, name: a.name, sex: a.sex, genes: a.genes, bio: a.bio, madre: a.madre, padre: a.padre, gest: a.gest, papa: a.papa, celo: a.celo, ...vida.guarda(a) }])), cronica: vida.cronica, muertos: vida.difuntos(), foods: foods.map(f => [f.def.id, +f.x.toFixed(2), +f.z.toFixed(2), +f.left.toFixed(2)]) });
 addEventListener('pagehide', () => { if (document.body.classList.contains('lista')) store(); });
 function store() { try { localStorage.setItem(KEY, JSON.stringify(snap())); } catch { } }
 let saved = null;
-function restore() { let d = saved; try { d ||= JSON.parse(localStorage.getItem(KEY)); } catch { } if (!d?.a) return; try { born = 1; horm.recuperar(d.horm); for (const k in vida.cronica) vida.cronica[k] = (d.cronica?.[k] || []).filter(s => typeof s === 'string').slice(0, 6); clock = d.clock; speed = d.speed in MOT ? d.speed : 1; for (const k in d.a) if (!A[k] && SP[d.a[k].kind]) spawn({ ...d.a[k], id: k, edad: d.a[k].age }); for (const k in A) { const a = A[k], q = d.a[k]; if (!q) { scene.remove(a.group); delete A[k]; continue; } vida.nace(a, { dias: 0, ...q }); Object.assign(a.n, q.n); a.w = q.w; a.age = q.age; a.trust = q.trust; if (q.genes) { a.gest = q.gest || 0; a.papa = q.papa; a.celo = q.celo ?? 1; } if (nido(a)) { const h = lecho(a); a.casa = h; a.place(h.x, h.z, h.yaw); a.free = true; a.cria = true; continue; } const c = !(q.x > 2.3 && q.z < -.9) && W.obstacles.every(o => dist(q, o) > o.r + a.S.r) ? q : freeSpot(a); a.place(c.x, c.z, rnd(0, 6)); } for (const [id, x, z, l] of d.foods) { const f = FOODS.find(f => f.id === id); if (f) { const n = foods.length; drop({ ...f, n: 1 }, x, z, .2); foods[n].left = l; foods[n].def = f; } } } catch (e) { console.warn(e); } }
+function restore() { let d = saved; try { d ||= JSON.parse(localStorage.getItem(KEY)); } catch { } if (!d?.a) return; try { born = 1; horm.recuperar(d.horm); for (const k in vida.cronica) vida.cronica[k] = (d.cronica?.[k] || []).filter(s => typeof s === 'string').slice(0, 6); vida.restaura(d.muertos); clock = d.clock; speed = d.speed in MOT ? d.speed : 1; for (const k in d.a) if (!A[k] && SP[d.a[k].kind]) spawn({ ...d.a[k], id: k, edad: d.a[k].age }); for (const k in A) { const a = A[k], q = d.a[k]; if (!q) { scene.remove(a.group); delete A[k]; continue; } vida.nace(a, { dias: 0, ...q }); Object.assign(a.n, q.n); a.w = q.w; a.age = q.age; a.trust = q.trust; if (q.genes) { a.gest = q.gest || 0; a.papa = q.papa; a.celo = q.celo ?? 1; } if (nido(a)) { const h = lecho(a); a.casa = h; a.place(h.x, h.z, h.yaw); a.free = true; a.cria = true; continue; } const c = !(q.x > 2.3 && q.z < -.9) && W.obstacles.every(o => dist(q, o) > o.r + a.S.r) ? q : freeSpot(a); a.place(c.x, c.z, rnd(0, 6)); } for (const [id, x, z, l] of d.foods) { const f = FOODS.find(f => f.id === id); if (f) { const n = foods.length; drop({ ...f, n: 1 }, x, z, .2); foods[n].left = l; foods[n].def = f; } } } catch (e) { console.warn(e); } }
 const boot = d => { saved = d?.a ? d : null; init().catch(e => { console.error(e); const m = $('carga')?.querySelector('p'); if (m) m.textContent = 'No se ha podido abrir el terrario. Este navegador necesita WebGL 2; recarga la página o prueba con otro.'; }); };
 window.claude?.hot?.snapshot(() => W && vida ? snap() : {}); window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data);

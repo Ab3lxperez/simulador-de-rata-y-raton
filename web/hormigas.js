@@ -51,7 +51,8 @@ function profundidad() { const m = new THREE.MeshDepthMaterial({ depthPacking: T
 function lote(g0, mat, n) { const g = g0.clone(); for (const k of ['iA', 'iB']) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage)); const m = new THREE.InstancedMesh(g, mat, n); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.count = 0; return m; }
 
 // ---------- colonia ----------
-export function crearHormigas({ scene, gltf, W, Fis, foods, list, remove, log, color, art, chillido }) {
+export function crearHormigas({ scene, gltf, W, Fis, foods: comida, carne, list, remove, log, color, art, chillido }) {
+  let foods = comida;                                    // lo que hay para comer: alimentos y restos de animales
   const G = {}; gltf.scene.traverse(o => { if (o.isMesh) G[o.name] = o.geometry; }); const mat = quitina(), cerca = lote(G.cerca, mat, 16), nada = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), prof = profundidad(); let cabida = 0, lejos, sombra, migas; 
   // la sombra la da un doble desplazado hacia el sol: cae en el mismo sitio, pero salva el margen que se deja para el pelo
   const cg = new THREE.IcosahedronGeometry(1, 1); { const p = cg.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + .22 * Math.sin(x * 5 + z * 3) * Math.cos(y * 4 + 1); p.setXYZ(i, x * k, y * k * .8, z * k * .9); } cg.computeVertexNormals(); }
@@ -103,7 +104,7 @@ export function crearHormigas({ scene, gltf, W, Fis, foods, list, remove, log, c
   }
   const a_ = (h, x, z) => Math.atan2(x - h.pos.x, z - h.pos.z), dd = (h, x, z) => Math.hypot(x - h.pos.x, z - h.pos.z); let T = 0, aviso = {}; const di = (k, s, c = 25) => { if (!(aviso[k] > T)) { aviso[k] = T + c; log(s); } };
   function paso(dt) {
-    T += dt; turno++; UN.uT.value += dt; if (cria.length) crece(dt); for (const a of list()) a.mord = 0; for (const h of H) if (h.est === 'muerde' && h.vic) h.vic.mord++; for (const f of conocidas) if (f.gone) conocidas.delete(f);
+    foods = [...comida, ...carne()]; T += dt; turno++; UN.uT.value += dt; if (cria.length) crece(dt); for (const a of list()) a.mord = 0; for (const h of H) if (h.est === 'muerde' && h.vic) h.vic.mord++; for (const f of conocidas) if (f.gone) conocidas.delete(f);
     const grande = colonia(); if (grande) { if (!abierto) di('nido', reinas() ? 'La reina ha elegido sitio: empiezan a excavar un hormiguero.' : 'Son tantas que empiezan a excavar un hormiguero.', 60); abierto = Math.min(1, abierto + dt / 16); }
     // ataque en tropa: eligen a un roedor y marchan todas hacia él
     if (guerra) { guerra.t -= dt; if (guerra.t < 0 || !guerra.vic.group.parent || H.length < GUERRA * .6) { guerra = null; tregua = rnd(16, 34) * (1.4 - .7 * Math.min(1, H.length / 200)); } }
