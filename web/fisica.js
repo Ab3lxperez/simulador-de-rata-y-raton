@@ -36,17 +36,17 @@ export function crearFisica(W) {
     if (dentro === 'rueda') { const q = clamp(Math.abs(x - wp.x), 0, .8); if (Math.abs(z - wp.z) < .45) return wp.y - Math.sqrt(WR * WR - q * q) + .03; }
     return PISO(x, z) + .012;
   }
-  const p = new THREE.Vector3(), peso = a => a.treadmill ? 0 : (a.asleep ? .3 : a.cria ? .25 : a.quieto ? .5 : 1) / Math.pow(a.sw, 2.5);
+  const p = new THREE.Vector3(), peso = a => a.treadmill ? 0 : (a.asleep ? .16 : a.cria ? .10 : a.quieto ? .4 : 1) / Math.pow(a.sw, a.cria ? 1.5 : 2.2);
   function mover(a, nx, nz, ex, ez, l, w) { const k2 = .32 * a.sw * a.sw, j = nx * ez - nz * ex; a.pos.x += nx * l * w; a.pos.z += nz * l * w; a.yaw += clamp(j * l * w / k2, -.12, .12); }
   const brazo = (a, nx, nz, ex, ez) => { const j = nx * ez - nz * ex; return 1 + j * j / (.32 * a.sw * a.sw); };
   // separa a los animales entre sí y de los objetos girándolos y desplazándolos; quien pesa menos cede más
   function resolver(L, dt) {
-    for (const a of L) { a.toca = 0; mundo(a); }
+    for (const a of L) { a.toca = 0; a.sm = a.sw; mundo(a); a.px = a.pos.x; a.pz = a.pos.z; a.pw = a.yaw; }
     for (let it = 0; it < 5; it++) {
       for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
         const a = L[i], b = L[j], lim = 1.25 * (a.sw * (a.hs || 1) + b.sw * (b.hs || 1)); if (Math.abs(a.pos.x - b.pos.x) > lim || Math.abs(a.pos.z - b.pos.z) > lim) continue; let P = .004, A, B; const bl = a.cria && b.cria ? .74 : a.cria || b.cria ? .95 : .98;     // las crías se amontonan
         for (const e of a.esf) for (const f of b.esf) { const R = (e.r + f.r) * bl, dy = e.wy - f.wy; if (Math.abs(dy) >= R) continue; const q = Math.sqrt(R * R - dy * dy) - Math.hypot(e.wx - f.wx, e.wz - f.wz); if (q > P) { P = q; A = e; B = f; } }
-        if (!A) continue; let nx = A.wx - B.wx, nz = A.wz - B.wz, l = Math.hypot(nx, nz); if (l < 1e-3) { nx = Math.cos(a.yaw); nz = -Math.sin(a.yaw); l = 1; } nx /= l; nz /= l;
+        if (!A) continue; const ms = Math.min(a.sw, b.sw); a.sm = Math.min(a.sm, ms); b.sm = Math.min(b.sm, ms); let nx = A.wx - B.wx, nz = A.wz - B.wz, l = Math.hypot(nx, nz); if (l < 1e-3) { nx = Math.cos(a.yaw); nz = -Math.sin(a.yaw); l = 1; } nx /= l; nz /= l;
         const wa = peso(a), wb = peso(b), ax = A.wx - a.pos.x, az = A.wz - a.pos.z, bx = B.wx - b.pos.x, bz = B.wz - b.pos.z, D = wa * brazo(a, nx, nz, ax, az) + wb * brazo(b, nx, nz, bx, bz); if (!D) continue;
         const la = Math.min(P, (2.5 + Math.abs(a.speed) + Math.abs(b.speed)) * dt) / D; mover(a, nx, nz, ax, az, la, wa); mover(b, -nx, -nz, bx, bz, la, wb); mundo(a); mundo(b);
         a.toca = Math.max(a.toca, -(nx * Math.sin(a.yaw) + nz * Math.cos(a.yaw))); b.toca = Math.max(b.toca, nx * Math.sin(b.yaw) + nz * Math.cos(b.yaw));
@@ -58,6 +58,15 @@ export function crearFisica(W) {
         }
         if (!E) continue; const ex = E.wx - a.pos.x, ez = E.wz - a.pos.z; mover(a, nx, nz, ex, ez, Math.min(P, (5 + Math.abs(a.speed)) * dt) / brazo(a, nx, nz, ex, ez), 1); mundo(a); a.toca = Math.max(a.toca, -(nx * Math.sin(a.yaw) + nz * Math.cos(a.yaw)));
       }
+    }
+    // Contacto blando: lo anterior calcula dónde debería quedar cada uno; aquí se acerca a ese punto poco a poco.
+    // Quien descansa no se corrige por roces mínimos (con histéresis), y se recuerda por dónde empujan para no luchar contra ello.
+    for (const a of L) {
+      let dx = a.pos.x - a.px, dz = a.pos.z - a.pz, dw = a.yaw - a.pw; const des = a.asleep || a.cria; const hondo = clamp((Math.hypot(dx, dz) / a.sm - .05) / .06, 0, 1); { const u = des ? 1 - (1 - hondo) * Math.exp(-dt / .12) : 1; dx = a.sx = (a.sx || 0) + (dx - (a.sx || 0)) * u; dz = a.sz = (a.sz || 0) + (dz - (a.sz || 0)) * u; dw = a.sg = (a.sg || 0) + (dw - (a.sg || 0)) * u; }   // en un montón apretado los empujones se promedian
+      const d = Math.hypot(dx, dz), m = (d + Math.abs(dw) * .5 * a.sw) / a.sm, desc = a.asleep || a.cria || a.quieto;
+      a.cede = m > (desc ? .016 : .004) ? true : m < (desc ? .006 : .001) ? false : a.cede; const k = a.cede ? 1 - Math.exp(-dt * ((desc ? 8 : 24) + (des ? 26 : 75) * clamp((m - .02) / .06, 0, 1) + (des ? 70 : 60) * hondo)) : 0;
+      a.pos.x = a.px + dx * k; a.pos.z = a.pz + dz * k; a.yaw = a.pw + dw * k; mundo(a);
+      const q = Math.exp(-dt / .18), f = 1 - q; a.ex = (a.ex || 0) * q + (d > .002 * a.sw ? dx / d : 0) * f; a.ez = (a.ez || 0) * q + (d > .002 * a.sw ? dz / d : 0) * f; a.ew = (a.ew || 0) * q + clamp(dw / .03, -1, 1) * f;
     }
     for (const a of L) if (a.toca > .3) a.speed *= Math.exp(-9 * a.toca * dt);                 // quien empuja se frena
   }

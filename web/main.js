@@ -94,6 +94,8 @@ const POSE0 = { sit: 0, down: 0, rear: 0, curl: 0, crouch: 0, chew: 0, groom: 0,
 const pose = (a, o = {}) => Object.assign(a.p, POSE0, o);
 function* wait(t) { while (t > 0) t -= yield; }
 function face(a, tx, tz, dt, k = 5) { const e = wrap(Math.atan2(tx - a.pos.x, tz - a.pos.z) - a.yaw); a.yaw += clamp(e, -k * dt, k * dt); return Math.abs(e); }
+// por qué lado se rodea a alguien: se decide una vez y se mantiene, para no dudar de un fotograma a otro
+function lado(a, o, c) { const m = a.lados ||= new Map(), q = m.get(o); if (q && a.t - q.t < .8) { q.t = a.t; return q.s; } const s = Math.sign(c) || 1; m.set(o, { s, t: a.t }); return s; }
 // encajada en un hueco estrecho: recula girando hacia el lado libre y, si no basta, se encoge un momento para salir
 function* recular(a) {
   if (a.treadmill || a.cria) return; const u = a.enc ||= { x: 99, z: 99, n: 0 }; if (Math.hypot(a.pos.x - u.x, a.pos.z - u.z) > .8 * a.sw) { u.x = a.pos.x; u.z = a.pos.z; u.n = 0; } if (++u.n < 2) return;
@@ -106,8 +108,8 @@ function* go(a, tgt, { run = false, stop = .1, max = 14, ghost = false, con = nu
     if (za !== zg && !a.treadmill) { const D = za === 'tronco' || (!za && zg === 'tronco') ? W.homes.rata.door : za === 'maceta' || (!za && zg === 'maceta') ? W.homes.raton.door : null; if (D && !za && dist(a.pos, D) < .3 * a.sw + .15) boca = D; if (D && dist(a.pos, D) > 2) boca = null; if (D && boca !== D) { g = D; d = dist(a.pos, g) || .01; } }
     const av = dist(a.pos, g0) + (g !== g0 ? 9 + d : 0); if (av < best - .05) { best = av; stuck = 0; } else if ((stuck += dt) > 2.6) { a.speed = 0; yield* recular(a); return false; }
     let dx = (g.x - a.pos.x) / d, dz = (g.z - a.pos.z) / d;
-    if (!ghost && !za && !(zg && (g === g0 || d < 1))) for (const o of W.obstacles) { if (g.id && g.id === o.id) continue; const ox = a.pos.x - o.x, oz = a.pos.z - o.z, od = Math.hypot(ox, oz) || .01, R = o.r + S.r + .35; if (od < R && d > .3) { const k = (R - od) / .45, sg = Math.sign(ox * dz - oz * dx) || 1; dx += ox / od * k + -oz / od * -sg * k * .9; dz += oz / od * k + ox / od * -sg * k * .9; } }
-    if (a.esf) { const m = a.esf[5]; for (const o of list()) { if (o === a || o === con || !o.esf || dist(a.pos, o.pos) > 2.4) continue; let bd = 9, q; for (const f of o.esf) { const k = Math.hypot(m.wx - f.wx, m.wz - f.wz) - f.r; if (k < bd) { bd = k; q = f; } } const R = .42 * a.sw + .12; if (bd > R || d < bd) continue; const k = (R - bd) / R * 1.6, ox = m.wx - q.wx, oz = m.wz - q.wz, od = Math.hypot(ox, oz) || .01, sg = Math.sign(ox * dz - oz * dx) || 1; dx += ox / od * k * .8 + oz / od * sg * k; dz += oz / od * k * .8 - ox / od * sg * k; } }   // rodea a los demás por el lado libre
+    if (!ghost && !za && !(zg && (g === g0 || d < 1))) for (const o of W.obstacles) { if (g.id && g.id === o.id) continue; const ox = a.pos.x - o.x, oz = a.pos.z - o.z, od = Math.hypot(ox, oz) || .01, R = o.r + S.r + .35; if (od < R && d > .3) { const k = (R - od) / .45, sg = lado(a, o, ox * dz - oz * dx); dx += ox / od * k + -oz / od * -sg * k * .9; dz += oz / od * k + ox / od * -sg * k * .9; } }
+    if (a.esf) { const m = a.esf[5]; for (const o of list()) { if (o === a || o === con || !o.esf || dist(a.pos, o.pos) > 2.4) continue; let bd = 9, q; for (const f of o.esf) { const k = Math.hypot(m.wx - f.wx, m.wz - f.wz) - f.r; if (k < bd) { bd = k; q = f; } } const R = .42 * a.sw + .12; if (bd > R || d < bd) continue; const k = (R - bd) / R * 1.6, ox = m.wx - q.wx, oz = m.wz - q.wz, od = Math.hypot(ox, oz) || .01, sg = lado(a, o, ox * dz - oz * dx); dx += ox / od * k * .8 + oz / od * sg * k; dz += oz / od * k * .8 - ox / od * sg * k; } }   // rodea a los demás por el lado libre
     const e = wrap(Math.atan2(dx, dz) - a.yaw); a.yaw += clamp(e, -1, 1) * Math.min(1, (run ? 9 : 5.5) * dt);
     burst -= dt; if (!run && burst < -.5) burst = rnd(1.2, 3.5); const stopgo = !run && burst < 0 && d > 1.2; a.p.sniff = stopgo ? 1 : .3;
     const want = (stopgo ? 0 : run ? S.run : S.walk) * clamp(1.25 - Math.abs(e) * .9, .12, 1) * clamp(d / (.5 * S.scale + .1), .35, 1) * (a.n.salud < 30 ? .5 : 1); a.speed += (want - a.speed) * Math.min(1, 9 * dt); a.p.lookYaw = clamp(e * .6, -.5, .5); }
@@ -155,9 +157,15 @@ function lecho(a, fuera) {
   if (!fuera) for (const l of S) if (!hem.some(o => o !== a && o.casa && o.casa.l === l)) return { ...en(l), l };
   const r = RINCON.map(q => [q, Math.min(...list().filter(o => o !== a).map(o => Math.min(dist(o.pos, { x: q[0], z: q[1] }), o.casa ? dist(o.casa, { x: q[0], z: q[1] }) : 99)))]).filter(q => q[1] > .9 + a.sw * .6).sort((p, q) => Math.hypot(p[0][0] - a.pos.x, p[0][1] - a.pos.z) - Math.hypot(q[0][0] - a.pos.x, q[0][1] - a.pos.z))[0]?.[0]; const c = r ? { x: r[0], z: r[1], yaw: r[2] } : { ...freeSpot(a), yaw: a.yaw }; return { ...c, fuera: true };
 }
+// se arrima a su sitio; si ya está cerca y toca a otro, se da por acomodado en vez de seguir empujando
+function acomoda(a, h, v, dt) {
+  const dx = h.x - a.pos.x, dz = h.z - a.pos.z, d = Math.hypot(dx, dz), toca = Math.hypot(a.ex || 0, a.ez || 0) > .3; if (d < .02) return;
+  h.ox ??= h.x; h.oz ??= h.z; if (toca && Math.hypot(a.pos.x - h.ox, a.pos.z - h.oz) < .28 + .3 * a.sw) { h.x = a.pos.x; h.z = a.pos.z; return; }                  // su sitio pasa a ser donde ha encajado
+  const k = Math.min(d, v * dt * Math.min(1, d / (.2 * a.sw) + .15)) / d; a.pos.x += dx * k; a.pos.z += dz * k;
+}
 function* entrar(a) {
   let h = lecho(a); a.casa = h; if (!(yield* go(a, h, { stop: .22 * a.sw + .05, max: 16 })) && !h.fuera && !['tronco', 'maceta'].includes(Fis.zona(a.pos.x, a.pos.z)) && !crias(a).length) { a.casa = h = lecho(a, true); yield* go(a, h, { stop: .3, max: 9 }); } a.free = !h.fuera; a.speed = 0; pose(a, { curl: h.fuera ? 0 : .8, crouch: .5 });
-  let t = 2.4; while (t > 0 && !h.fuera) { const dt = yield; t -= dt; a.pos.x += clamp(h.x - a.pos.x, -.5 * dt, .5 * dt); a.pos.z += clamp(h.z - a.pos.z, -.5 * dt, .5 * dt); a.yaw += clamp(wrap(h.yaw - a.yaw), -2.0 * dt, 2.0 * dt); }
+  let t = 2.4; while (t > 0 && !h.fuera) { const dt = yield; t -= dt; acomoda(a, h, .5, dt); a.yaw += clamp(wrap(h.yaw - a.yaw), -2.0 * dt, 2.0 * dt); }
 }
 function* salir(a) { const h = a.casa; pose(a); if (h && !h.fuera) yield* go(a, W.homes[a.kind].door, { stop: .3, ghost: true, max: 8 }); a.casa = null; a.free = false; }
 function* sleep(a) {
@@ -191,7 +199,7 @@ function* amamantar(f) {
   while (t > 0 && crias(f).some(c => c.n.comida < 97)) { const dt = yield; t -= dt; for (const c of crias(f)) { c.n.comida = Math.min(100, c.n.comida + 13 * dt); c.n.agua = Math.min(100, c.n.agua + 13 * dt); c.n.animo = Math.min(100, c.n.animo + 4 * dt); } f.n.comida = Math.max(0, f.n.comida - .5 * dt); f.p.down = .25 + .2 * Math.sin(f.t * 1.2); f.p.chew = Math.sin(f.t * .8) > 0 ? .5 : 0; } yield* salir(f);
 }
 function* enNido(a) { // la cría no camina: duerme en montón y se remueve
-  const h = a.casa ||= lecho(a); a.free = true; a.speed = 0; a.cria = true; let t = rnd(2, 6), mv = 0; while (t > 0 && nido(a)) { const dt = yield; t -= dt; mv -= dt; if (mv < 0) mv = rnd(.5, 2.5); const inq = a.n.comida < 40 ? 1 : .35; a.state = a.n.comida < 40 ? 'Reclama a su madre' : 'Duerme en el nido'; if (inq === 1 && Math.random() < dt * .5) squeak(a, .3); pose(a, { curl: .55, crouch: .6, blink: a.bio > .24 ? .6 : 1, sniff: .3, lookYaw: Math.sin(a.t * 1.7) * .4 * inq, lookPitch: Math.sin(a.t * 2.3) * .3 * inq }); a.yaw += Math.sin(a.t * 1.1) * dt * .5 * inq; a.pos.x += clamp(h.x - a.pos.x, -.25 * dt, .25 * dt); a.pos.z += clamp(h.z - a.pos.z, -.25 * dt, .25 * dt); }
+  const h = a.casa ||= lecho(a); if (Math.hypot(a.pos.x - h.x, a.pos.z - h.z) > 1.1) { a.pos.x = h.x; a.pos.z = h.z; } a.free = true; a.speed = 0; a.cria = true; let t = rnd(2, 6), mv = 0; while (t > 0 && nido(a)) { const dt = yield; t -= dt; mv -= dt; if (mv < 0) mv = rnd(.5, 2.5); const inq = a.n.comida < 40 ? 1 : .35; a.state = a.n.comida < 40 ? 'Reclama a su madre' : 'Duerme en el nido'; if (inq === 1 && Math.random() < dt * .5) squeak(a, .3); pose(a, { curl: .55, crouch: .6, blink: a.bio > .24 ? .6 : 1, sniff: .3, lookYaw: Math.sin(a.t * 1.7) * .4 * inq, lookPitch: Math.sin(a.t * 2.3) * .3 * inq }); a.yaw += Math.sin(a.t * 1.1) * dt * .5 * inq; acomoda(a, h, .25, dt); }
   if (!nido(a)) { a.cria = false; log(`${a.name} ya sale del nido.`); yield* salir(a); }
 }
 function* seguirMadre(a) { const m = A[a.madre]; a.state = `Sigue a ${m.name}`; pose(a); yield* go(a, () => m.free ? null : m.pos, { stop: a.sw + m.sw * .4, con: m, run: dist(a.pos, m.pos) > 2, max: 6 }); }
@@ -253,8 +261,9 @@ function step(real) {
   for (let i = 0; i < N; i++) { physFood(dt);
     for (const a of list()) {
       if (a.kind === 'raton' && !a.asleep && !a.free && a.stress < .3 && a.n.salud > 6 && !a.act?.fl && a.rival.speed > 2 && dist(a.pos, a.rival.pos) < 1.9 && rnd(0, 1) < dt * 5 * (1 - a.trust / 110)) { const g = flee(a); g.fl = 1; interrupt(a, g); }
-      if (!a.act) { pose(a); a.act = choose(a); } if (a.act.next(dt).done) a.act = null;
-      if (!a.treadmill) { a.pos.x += Math.sin(a.yaw) * a.speed * dt; a.pos.z += Math.cos(a.yaw) * a.speed * dt; const z = Fis.zona(a.pos.x, a.pos.z); a.zona = a.kind === 'raton' && z !== 'tronco' ? z : ''; a.pos.y += (a.suelo(a.pos.x, a.pos.z) - a.pos.y) * Math.min(1, 12 * dt); a.ground = a.pos.y; a.belt.set(0, 0, 0); }
+      const w0 = a.yaw; if (!a.act) { pose(a); a.act = choose(a); } if (a.act.next(dt).done) a.act = null;
+      { let dw = a.yaw - w0; if (a.ew && dw * a.ew < 0) dw *= 1 - .9 * Math.min(1, Math.abs(a.ew) * 1.6); a.gira = a.treadmill ? dw / dt : (a.gira || 0) + (dw / dt - (a.gira || 0)) * (1 - Math.exp(-dt / .07)); a.yaw = w0 + a.gira * dt; }           // no gira contra el cuerpo que toca
+      if (!a.treadmill) { let vx = Math.sin(a.yaw) * a.speed, vz = Math.cos(a.yaw) * a.speed; const cn = vx * (a.ex || 0) + vz * (a.ez || 0); if (cn < 0) { const e2 = Math.max(.05, a.ex * a.ex + a.ez * a.ez), c = cn / e2 * Math.min(1, Math.sqrt(e2) * 1.4); vx -= c * a.ex; vz -= c * a.ez; } a.pos.x += vx * dt; a.pos.z += vz * dt; const z = Fis.zona(a.pos.x, a.pos.z); a.zona = a.kind === 'raton' && z !== 'tronco' ? z : ''; a.pos.y += (a.suelo(a.pos.x, a.pos.z) - a.pos.y) * Math.min(1, 12 * dt); a.ground = a.pos.y; a.belt.set(0, 0, 0); }
     }
     const L = list(); for (const a of L) if (!a.esf) { a.update(1e-3, sv); esferas(a); } Fis.resolver(L, dt);
     for (const a of L) { a.prieto = Math.max(0, (a.prieto || 0) - dt); a.apr = (a.apr || 1) + ((a.prieto ? .62 : 1) - (a.apr || 1)) * Math.min(1, 3 * dt); a.quieto = !a.speed; a.update(dt, sv); esferas(a);
