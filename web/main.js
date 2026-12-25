@@ -6,6 +6,7 @@ import { Animal, wrap } from './animal.js';
 import { veinTexture } from './ojos.js';
 import { FUNDADORES, GESTACION, CRECER, MAX_ESPECIE, hijo, pelaje, etapa, parientes } from './familia.js';
 import { strandVolume } from './pelaje.js';
+import { crearFisica, esferas, hueco as roce } from './fisica.js';
 import { Camara } from './camara.js';
 import { buildWorld, foodFactory, FOODS, HALF } from './mundo.js';
 
@@ -38,13 +39,14 @@ function spawn(d) {
   const base = SP[d.kind], a = new Animal(kits[d.kind].gltf, { ...base }, base.look, kits[d.kind].tex);
   Object.assign(a, { id: d.id || d.kind + Date.now().toString(36) + (Math.random() * 1e4 | 0), kind: d.kind, name: d.name, sex: d.sex, genes: d.genes, bio: d.bio, madre: d.madre, padre: d.padre, age: d.edad, base, gmax: d.sex === 'm' ? 1.05 : .97, gest: d.gest || 0, papa: d.papa, celo: d.celo ?? (d.madre ? 8 : 1.5), state: 'Mirando alrededor', stress: 0, trust: 20, free: false, w: 0 });
   a.n = { comida: d.madre ? 80 : 62, agua: 70, energia: 82, higiene: 75, animo: 65, salud: 100 }; a.bounds = { x: HALF.x - .1, z: HALF.z - .1 };
+  a.suelo = (x, z) => Fis.suelo(x, z, a.zona); a.chocaCola = () => Fis.cola(a, list()); a.huella = (x, z) => { if (!a.zona) W.pisar(x, z, .05 + .10 * a.sw, Math.sin(a.yaw), Math.cos(a.yaw)); };
   a.coat(a.genes); scene.add(a.group); A[a.id] = a; crecer(a); a.w = a.S.g; quality(a); crecer(a); a.place(d.x || 0, d.z || 0, d.yaw || 0); return a;
 }
 function crecer(a) {                                    // aplica el tamaño y las aptitudes que tocan por edad
   const b = clamp(a.bio, 0, 1), g = THREE.MathUtils.lerp(BASE[a.kind], a.gmax, 1 - (1 - b) ** 1.5), S = a.S, B = a.base, w0 = S.g; a.grow(g, b);
   S.reach = B.reach * g; S.r = B.r * g; S.walk = B.walk * (.35 + .65 * g); S.run = B.run * (.35 + .65 * g); S.eat = B.eat * (.45 + .55 * g); S.g = B.g * g ** 2.6; if (a.w) a.w *= S.g / w0;
 }
-const suelo = new THREE.Raycaster(), ABAJO = new THREE.Vector3(0, -1, 0);
+let Fis;
 const NADIE = { pos: new THREE.Vector3(99, 0, 99), S: { r: 0 }, free: true, speed: 0, sw: 1, act: null };
 const adulto = a => a.bio >= 1, nido = a => a.bio < .28, crias = m => list().filter(c => c.madre === m.id && nido(c)), near = (a, f) => list().filter(o => o !== a && f(o)).sort((x, y) => dist(a.pos, x.pos) - dist(a.pos, y.pos))[0];
 Object.defineProperties(Animal.prototype, { other: { get() { return near(this, o => !o.free) || near(this, () => true) || NADIE; } }, rival: { get() { return near(this, o => o.kind !== this.kind && adulto(o)) || near(this, o => o.kind !== this.kind) || NADIE; } } });
@@ -53,11 +55,11 @@ async function init() {
   const [tx, g1, g2] = await Promise.all([Promise.all(names.map(tex)), GL.loadAsync('rata.glb'), GL.loadAsync('raton.glb')]);
   T = Object.fromEntries(names.map((n, i) => [n, tx[i]])); const strand = strandVolume(); T.food.wrapS = T.food.wrapT = THREE.ClampToEdgeWrapping;
   W = buildWorld(scene, renderer, T, low); makeFood = foodFactory(T);
-  const venas = veinTexture(); kits = { rata: { gltf: g1, tex: { pelt: T.ratfur, skin: T.skin, tail: T.tail, strand, venas } }, raton: { gltf: g2, tex: { pelt: T.mousefur, skin: T.skin, tail: T.tail, strand, venas } } };
+  Fis = crearFisica(W); const venas = veinTexture(); kits = { rata: { gltf: g1, tex: { pelt: T.ratfur, skin: T.skin, tail: T.tail, strand, venas } }, raton: { gltf: g2, tex: { pelt: T.mousefur, skin: T.skin, tail: T.tail, strand, venas } } };
   for (const f of Object.values(FUNDADORES)) spawn(f);
   home(); detail(alto); restore(); buildUI(); $('carga').remove(); document.body.classList.add('lista'); renderer.setAnimationLoop(frame);
   for (const [id, x, z] of born ? [] : [['pienso', .3, .4], ['pipas', 2.0, 2.4]]) drop(FOODS.find(f => f.id === id), x, z, .4);
-  window.__sim = { draw, detail, spawn, hijo, crecer, refrescar, list, FUNDADORES, solo(...ids) { for (const k in A) if (!ids.includes(k)) { scene.remove(A[k].group); delete A[k]; } }, fam: { cortejo, parto, amamantar, enNido }, A, W, foods, cam, orbit, drop, FOODS, renderer, scene, step, setClock: h => clock = h, setSpeed: v => speed = v, getClock: () => clock, set: (a, g) => { a.act = g; }, acts: { eat, drink, sleep, groom, wheel: runWheel, rear } };
+  window.__sim = { get Fis() { return Fis; }, esferas, draw, detail, spawn, hijo, crecer, refrescar, list, FUNDADORES, solo(...ids) { for (const k in A) if (!ids.includes(k)) { scene.remove(A[k].group); delete A[k]; } }, fam: { cortejo, parto, amamantar, enNido }, A, W, foods, cam, orbit, drop, FOODS, renderer, scene, step, setClock: h => clock = h, setSpeed: v => speed = v, getClock: () => clock, set: (a, g) => { a.act = g; }, acts: { eat, drink, sleep, groom, wheel: runWheel, rear } };
 }
 
 // ---------- comida ----------
@@ -77,11 +79,13 @@ const cGeo = new THREE.TetrahedronGeometry(.018);
 function crumb(p, c) { if (crumbs.length > 90) scene.remove(crumbs.shift().o); const o = new THREE.Mesh(cGeo, new THREE.MeshStandardMaterial({ color: c, roughness: .9 })); o.position.copy(p); o.scale.setScalar(rnd(.6, 1.5)); scene.add(o); crumbs.push({ o, v: new THREE.Vector3(rnd(-.4, .4), rnd(.1, .6), rnd(-.4, .4)), t: 0 }); }
 const CRUMB = { queso: 0xe9c860, manzana: 0xf3e6b8, nuez: 0xb98a55, pipas: 0xcfc4ae, pienso: 0xa9824f, arandanos: 0x4b3d70 };
 function physFood(dt) {
-  for (const f of foods) { f.age += dt; const p = f.o.position, R = f.def.size * .55 * Math.cbrt(f.left); f.o.scale.setScalar(f.def.size * (.35 + .65 * Math.cbrt(f.left))); if (f.held || f.rest) continue;
+  for (const f of foods) { f.age += dt; const p = f.o.position, R = f.def.size * .55 * Math.cbrt(f.left); f.o.scale.setScalar(f.def.size * (.35 + .65 * Math.cbrt(f.left))); if (f.held) continue; if (Fis.empujar(f, list(), R)) { const q = legal(p.x, p.z); if (Math.hypot(q.x - p.x, q.z - p.z) > .3) { q.x = p.x; q.z = p.z; } p.x = q.x; p.z = q.z; p.y = Math.max(p.y, R + Fis.suelo(p.x, p.z)); f.rest = false; }
+    for (const o of foods) if (o !== f && !o.held) { const q = o.o.position, m = (R + o.def.size * .55 * Math.cbrt(o.left)) * .8, x = p.x - q.x, z = p.z - q.z, e = Math.hypot(x, z) || .01; if (e < m && Math.abs(p.y - q.y) < m) { p.x += x / e * (m - e) * .5; p.z += z / e * (m - e) * .5; } }
+    if (f.rest) continue;
     f.v.y -= 16 * dt; p.addScaledVector(f.v, dt); f.o.rotation.x += f.w.x * dt; f.o.rotation.y += f.w.y * dt; f.o.rotation.z += f.w.z * dt;
     for (const o of W.obstacles) { const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz) || .01; if (d < o.r + R) { p.x = o.x + dx / d * (o.r + R); p.z = o.z + dz / d * (o.r + R); } }
-    p.x = clamp(p.x, -5.6, 5.6); p.z = clamp(p.z, -3.6, 3.6);
-    if (p.y < R) { p.y = R; if (f.v.y < -1) { f.v.y *= -.32; f.v.x *= .6; f.v.z *= .6; f.w.multiplyScalar(.5); } else { f.v.set(0, 0, 0); f.rest = true; const e = f.o.rotation; f.o.rotation.set(Math.round(e.x / Math.PI) * Math.PI, e.y, Math.round(e.z / Math.PI) * Math.PI); } } }
+    p.x = clamp(p.x, -5.6, 5.6); p.z = clamp(p.z, -3.6, 3.6); const y0 = R + Fis.suelo(p.x, p.z);
+    if (p.y < y0) { p.y = y0; if (f.v.y < -1) { f.v.y *= -.32; f.v.x *= .6; f.v.z *= .6; f.w.multiplyScalar(.5); } else { f.v.set(0, 0, 0); f.rest = true; const e = f.o.rotation; f.o.rotation.set(Math.round(e.x / Math.PI) * Math.PI, e.y, Math.round(e.z / Math.PI) * Math.PI); } } }
   for (const c of crumbs) if (c.o.position.y > .012) { c.v.y -= 9 * dt; c.o.position.addScaledVector(c.v, dt); if (c.o.position.y <= .012) c.o.position.y = .012; }
 }
 
@@ -90,13 +94,15 @@ const POSE0 = { sit: 0, down: 0, rear: 0, curl: 0, crouch: 0, chew: 0, groom: 0,
 const pose = (a, o = {}) => Object.assign(a.p, POSE0, o);
 function* wait(t) { while (t > 0) t -= yield; }
 function face(a, tx, tz, dt, k = 5) { const e = wrap(Math.atan2(tx - a.pos.x, tz - a.pos.z) - a.yaw); a.yaw += clamp(e, -k * dt, k * dt); return Math.abs(e); }
-function* go(a, tgt, { run = false, stop = .1, max = 14, ghost = false } = {}) {
-  let t = 0, burst = rnd(1.2, 3.5), best = 1e9, stuck = 0; const S = a.S, pt = typeof tgt === 'function' ? tgt : () => tgt;
-  while (t < max) { const dt = yield; t += dt; const g = pt(); if (!g) return false; const d = dist(a.pos, g); if (d < stop) { a.speed = 0; return true; }
-    if (d < best - .05) { best = d; stuck = 0; } else if ((stuck += dt) > 2.6) { a.speed = 0; return false; }
+function* go(a, tgt, { run = false, stop = .1, max = 14, ghost = false, con = null } = {}) {
+  let t = 0, burst = rnd(1.2, 3.5), best = 1e9, stuck = 0, boca = null; const S = a.S, pt = typeof tgt === 'function' ? tgt : () => tgt; a.quieto = false;
+  while (t < max) { const dt = yield; t += dt; const g0 = pt(); if (!g0) return false; let g = g0, d = dist(a.pos, g); if (d < stop || (con && a.esf && con.esf && roce(a, con) < .05 * a.sw)) { a.speed = 0; return true; }
+    const za = Fis.zona(a.pos.x, a.pos.z), zg = Fis.zona(g.x, g.z);                       // a los refugios se entra y se sale por la boca
+    if (za !== zg && !a.treadmill) { const D = za === 'tronco' || (!za && zg === 'tronco') ? W.homes.rata.door : za === 'maceta' || (!za && zg === 'maceta') ? W.homes.raton.door : null; if (D && !za && dist(a.pos, D) < .3 * a.sw + .15) boca = D; if (D && dist(a.pos, D) > 2) boca = null; if (D && boca !== D) { g = D; d = dist(a.pos, g) || .01; } }
+    const av = dist(a.pos, g0) + (g !== g0 ? 9 + d : 0); if (av < best - .05) { best = av; stuck = 0; } else if ((stuck += dt) > 2.6) { a.speed = 0; return false; }
     let dx = (g.x - a.pos.x) / d, dz = (g.z - a.pos.z) / d;
-    if (!ghost) for (const o of W.obstacles) { if (g.id && g.id === o.id) continue; const ox = a.pos.x - o.x, oz = a.pos.z - o.z, od = Math.hypot(ox, oz) || .01, R = o.r + S.r + .35; if (od < R && d > .3) { const k = (R - od) / .45, sg = Math.sign(ox * dz - oz * dx) || 1; dx += ox / od * k + -oz / od * -sg * k * .9; dz += oz / od * k + ox / od * -sg * k * .9; } }
-    const q = a.other.pos, od = dist(a.pos, q), R = S.r + a.other.S.r + .1; if (!ghost && od < R && d > od * .6) { dx += (a.pos.x - q.x) / od * 1.2 + (a.pos.z - q.z) / od * .8; dz += (a.pos.z - q.z) / od * 1.2 - (a.pos.x - q.x) / od * .8; }
+    if (!ghost && !za && !(zg && (g === g0 || d < 1))) for (const o of W.obstacles) { if (g.id && g.id === o.id) continue; const ox = a.pos.x - o.x, oz = a.pos.z - o.z, od = Math.hypot(ox, oz) || .01, R = o.r + S.r + .35; if (od < R && d > .3) { const k = (R - od) / .45, sg = Math.sign(ox * dz - oz * dx) || 1; dx += ox / od * k + -oz / od * -sg * k * .9; dz += oz / od * k + ox / od * -sg * k * .9; } }
+    if (a.esf) { const m = a.esf[5]; for (const o of list()) { if (o === a || o === con || !o.esf || dist(a.pos, o.pos) > 2.4) continue; let bd = 9, q; for (const f of o.esf) { const k = Math.hypot(m.wx - f.wx, m.wz - f.wz) - f.r; if (k < bd) { bd = k; q = f; } } const R = .42 * a.sw + .12; if (bd > R || d < bd) continue; const k = (R - bd) / R * 1.6, ox = m.wx - q.wx, oz = m.wz - q.wz, od = Math.hypot(ox, oz) || .01, sg = Math.sign(ox * dz - oz * dx) || 1; dx += ox / od * k * .8 + oz / od * sg * k; dz += oz / od * k * .8 - ox / od * sg * k; } }   // rodea a los demás por el lado libre
     const e = wrap(Math.atan2(dx, dz) - a.yaw); a.yaw += clamp(e, -1, 1) * Math.min(1, (run ? 9 : 5.5) * dt);
     burst -= dt; if (!run && burst < -.5) burst = rnd(1.2, 3.5); const stopgo = !run && burst < 0 && d > 1.2; a.p.sniff = stopgo ? 1 : .3;
     const want = (stopgo ? 0 : run ? S.run : S.walk) * clamp(1.25 - Math.abs(e) * .9, .12, 1) * clamp(d / (.5 * S.scale + .1), .35, 1) * (a.n.salud < 30 ? .5 : 1); a.speed += (want - a.speed) * Math.min(1, 9 * dt); a.p.lookYaw = clamp(e * .6, -.5, .5); }
@@ -135,17 +141,20 @@ function* beber(a, b) {
   let t = .6; while (t > 0) { const dt = yield; t -= dt; face(a, b.x, b.z, dt); } a.state = 'Bebe agua'; const h = a.sw > .72 ? .62 : 0;
   while (a.n.agua < 98) { const dt = yield; face(a, b.x, b.z, dt); pose(a, h ? { down: h, chew: .5, sniff: 0 } : { rear: .22, chew: .5, sniff: 0, lookPitch: .55 }); a.n.agua = Math.min(100, a.n.agua + 13 * dt); W.water.position.y = .27 + Math.sin(a.t * 30) * .0015; }
 }
-// sitio propio dentro del refugio: adultos a los lados, crías junto a la madre
-function lecho(a) {
-  const h = W.homes[a.kind], u = SP[a.kind].scale, hem = list().filter(c => c.kind === a.kind), i = hem.indexOf(a), m = A[a.madre]; let l, f = 0;
-  if (adulto(a)) l = (a.sex === 'h' ? -1 : 1) * (a.kind === 'rata' ? .56 : .50); else { l = -.62 + (i % 3) * .30; f = .62 + (i % 2) * .20; }
-  if (nido(a)) { const q = m?.kind ? m : a, k = hem.filter(c => nido(c)).indexOf(a); l = -.17 + (k % 2) * .22; f = .30 - (k >> 1) * .27; }
-  const L = l * u, F = f * u, x = h.x + Math.cos(h.yaw) * L + Math.sin(h.yaw) * F, z = h.z - Math.sin(h.yaw) * L + Math.cos(h.yaw) * F; let y = 0;
-  if (h.y) { suelo.set(tv.set(x, h.y + .35, z), ABAJO); W.pot.updateWorldMatrix(true, true); const t = suelo.intersectObject(W.pot, true)[0]; y = t ? Math.max(0, t.point.y) : h.y; }      // apoya en el fondo curvo de la maceta
-  return { x, z, y, yaw: h.yaw + (nido(a) ? (i * 2.1) % 3 - 1.5 : 0), door: h.door };
+// sitio propio en el refugio; si está lleno, un rincón tranquilo junto a la pared
+const RINCON = [[-5.1, -.7, 0], [-1.7, 3.3, 1.5], [.4, 3.35, 1.6], [-5.1, .7, 3.1], [2.2, 3.35, 1.5], [1.9, -.9, .4], [-.4, -2.0, 1.4], [5.25, -.45, 3.1]];
+function lecho(a, fuera) {
+  const h = W.homes[a.kind], u = SP[a.kind].scale, hem = list().filter(c => c.kind === a.kind), bebes = hem.filter(nido), m = a.kind === 'rata', en = (l, f = 0) => ({ x: h.x + Math.cos(h.yaw) * l * u + Math.sin(h.yaw) * f * u, z: h.z - Math.sin(h.yaw) * l * u + Math.cos(h.yaw) * f * u, yaw: h.yaw });
+  if (nido(a)) { const k = bebes.indexOf(a); return { ...en((m ? .02 : .06) + (k % 2) * .30, .46 - (k >> 1) * .40), yaw: h.yaw + (k * 2.1) % 3 - 1.5 }; }
+  const mad = bebes.some(c => c.madre === a.id), S = bebes.length ? (mad ? [-.62] : m ? [.84] : []) : m ? [-.78, 0, .78] : [-.48, .48];
+  if (!fuera) for (const l of S) if (!hem.some(o => o !== a && o.casa && o.casa.l === l)) return { ...en(l), l };
+  const r = RINCON.map(q => [q, Math.min(...list().filter(o => o !== a).map(o => Math.min(dist(o.pos, { x: q[0], z: q[1] }), o.casa ? dist(o.casa, { x: q[0], z: q[1] }) : 99)))]).filter(q => q[1] > .9 + a.sw * .6).sort((p, q) => Math.hypot(p[0][0] - a.pos.x, p[0][1] - a.pos.z) - Math.hypot(q[0][0] - a.pos.x, q[0][1] - a.pos.z))[0]?.[0]; const c = r ? { x: r[0], z: r[1], yaw: r[2] } : { ...freeSpot(a), yaw: a.yaw }; return { ...c, fuera: true };
 }
-function* entrar(a) { const h = lecho(a); a.casa = h; yield* go(a, { ...h.door, id: a.kind === 'raton' ? 'maceta' : 0 }, { stop: .35 }); a.free = true; yield* go(a, h, { stop: .1, ghost: true, max: 6 }); let t = 1.3; while (t > 0) { const dt = yield; t -= dt; a.pos.x += (h.x - a.pos.x) * dt * 3; a.pos.z += (h.z - a.pos.z) * dt * 3; a.yaw += clamp(wrap(h.yaw - a.yaw), -2.4 * dt, 2.4 * dt); } }
-function* salir(a) { pose(a); yield* go(a, W.homes[a.kind].door, { stop: .25, ghost: true, max: 6 }); a.free = false; }
+function* entrar(a) {
+  let h = lecho(a); a.casa = h; if (!(yield* go(a, h, { stop: .22 * a.sw + .05, max: 16 })) && !h.fuera && !['tronco', 'maceta'].includes(Fis.zona(a.pos.x, a.pos.z)) && !crias(a).length) { a.casa = h = lecho(a, true); yield* go(a, h, { stop: .3, max: 9 }); } a.free = !h.fuera; a.speed = 0; pose(a, { curl: h.fuera ? 0 : .8, crouch: .5 });
+  let t = 2.4; while (t > 0 && !h.fuera) { const dt = yield; t -= dt; a.pos.x += clamp(h.x - a.pos.x, -.5 * dt, .5 * dt); a.pos.z += clamp(h.z - a.pos.z, -.5 * dt, .5 * dt); a.yaw += clamp(wrap(h.yaw - a.yaw), -2.0 * dt, 2.0 * dt); }
+}
+function* salir(a) { const h = a.casa; pose(a); if (h && !h.fuera) yield* go(a, W.homes[a.kind].door, { stop: .3, ghost: true, max: 8 }); a.casa = null; a.free = false; }
 function* sleep(a) {
   a.state = 'Se va a dormir'; pose(a); yield* entrar(a);
   a.state = 'Duerme'; pose(a, { curl: 1, blink: 1, sniff: 0, fold: .6 }); a.asleep = true;
@@ -160,16 +169,16 @@ const novia = m => m.sex === 'm' && adulto(m) && m.n.salud > 60 && hueco(m.kind)
 function* cortejo(m, f) {
   m.state = `Corteja a ${f.name}`; m.pareja = f; f.pareja = m; pose(m, { sniff: 1, ears: .4 }); let ok = false;
   try {
-    if (!(yield* go(m, () => f.asleep || f.free ? null : f.pos, { stop: m.S.reach + f.S.r + .1, max: 9 }))) return; interrupt(f, dejarse(f, m)); squeak(m, .5); let t = 2.2; while (t > 0) { const dt = yield; t -= dt; face(m, f.pos.x, f.pos.z, dt); m.p.sniff = 1; }
-    f.corre = freeSpot(f); m.state = `Persigue a ${f.name}`; t = 3.2; while (t > 0 && f.corre) { const s0 = t; const r = go(m, () => f.pos, { run: true, stop: m.S.reach + f.S.r, max: 3.2 }); while (true) { const dt = yield; t -= dt; if (r.next(dt).done || t <= 0) break; } if (s0 === t) break; } m.speed = 0;
-    yield* go(m, () => f.pos, { stop: m.S.reach * .9 + f.S.r, max: 5 }); m.state = `Se acurruca con ${f.name}`; f.juntos = true; t = 4.5; while (t > 0) { const dt = yield; t -= dt; face(m, f.pos.x, f.pos.z, dt); pose(m, { crouch: .4, chew: .7, blink: .5, down: .15, sniff: .4 }); }
+    if (!(yield* go(m, () => f.asleep || f.free ? null : f.pos, { stop: .3, con: f, max: 9 }))) return; interrupt(f, dejarse(f, m)); squeak(m, .5); let t = 2.2; while (t > 0) { const dt = yield; t -= dt; face(m, f.pos.x, f.pos.z, dt); m.p.sniff = 1; }
+    f.corre = freeSpot(f); m.state = `Persigue a ${f.name}`; t = 3.2; while (t > 0 && f.corre) { const s0 = t; const r = go(m, () => f.pos, { run: true, stop: .3, con: f, max: 3.2 }); while (true) { const dt = yield; t -= dt; if (r.next(dt).done || t <= 0) break; } if (s0 === t) break; } m.speed = 0;
+    yield* go(m, () => f.pos, { stop: .3, con: f, max: 5 }); m.state = `Se acurruca con ${f.name}`; f.juntos = true; t = 4.5; while (t > 0) { const dt = yield; t -= dt; face(m, f.pos.x, f.pos.z, dt); pose(m, { crouch: .4, chew: .7, blink: .5, down: .15, sniff: .4 }); }
     ok = f.pareja === m && lista({ ...f, sex: f.sex, bio: f.bio, n: f.n, gest: f.gest, celo: f.celo, asleep: false, free: false });
   } finally { if (ok) { f.gest = 1e-3; f.papa = m.id; f.n.animo = Math.min(100, f.n.animo + 12); m.n.animo = Math.min(100, m.n.animo + 12); log(`${m.name} y ${f.name} han formado pareja. ¡${f.name} espera crías!`); } if (f.pareja === m) f.pareja = null; m.pareja = null; f.corre = null; }
 }
 function* dejarse(f, m) { let t = 0; f.juntos = false; while (f.pareja === m && t < 24) { if (f.corre) { f.state = 'Se hace de rogar'; yield* go(f, f.corre, { run: true, stop: .4, max: 3 }); f.corre = null; } const dt = yield; t += dt; f.speed = 0; f.state = f.juntos ? `Se acurruca con ${m.name}` : 'Se deja cortejar'; face(f, m.pos.x, m.pos.z, dt); pose(f, f.juntos ? { crouch: .5, blink: .6, fold: .3 } : { sniff: 1 }); } }
 function* parto(f) {
   if (!f.free) { f.state = 'Busca el nido'; pose(f); yield* entrar(f); } f.state = 'Está de parto'; pose(f, { crouch: .7, curl: .45, down: .5, blink: .35 }); f.asleep = false; const papa = A[f.papa] || { id: f.papa, genes: f.genes }, k = clamp(2 + Math.random() * 2.2 | 0, 1, Math.max(1, MAX_ESPECIE - list().filter(a => a.kind === f.kind).length)); let n = 0; f.gest = 0; f.celo = 60;
-  for (let i = 0; i < k; i++) { yield* wait(1.6); const c = spawn(hijo(f, papa, list().map(a => a.name))), h = lecho(c); c.place(h.x, h.z, h.yaw); c.pos.y = c.ground = h.y; c.free = true; c.casa = h; squeak(c, .4); n++; }
+  for (let i = 0; i < k; i++) { yield* wait(1.6); const c = spawn(hijo(f, papa, list().map(a => a.name))), h = lecho(c); c.place(h.x, h.z, h.yaw); c.free = true; c.cria = true; c.casa = h; squeak(c, .4); n++; }
   log(`${f.name} ha tenido ${n === 1 ? 'una cría' : n + ' crías'}.`); refrescar(); store(); yield* amamantar(f);
 }
 function* amamantar(f) {
@@ -177,11 +186,11 @@ function* amamantar(f) {
   while (t > 0 && crias(f).some(c => c.n.comida < 97)) { const dt = yield; t -= dt; for (const c of crias(f)) { c.n.comida = Math.min(100, c.n.comida + 13 * dt); c.n.agua = Math.min(100, c.n.agua + 13 * dt); c.n.animo = Math.min(100, c.n.animo + 4 * dt); } f.n.comida = Math.max(0, f.n.comida - .5 * dt); f.p.down = .25 + .2 * Math.sin(f.t * 1.2); f.p.chew = Math.sin(f.t * .8) > 0 ? .5 : 0; } yield* salir(f);
 }
 function* enNido(a) { // la cría no camina: duerme en montón y se remueve
-  const h = a.casa ||= lecho(a); a.free = true; a.speed = 0; let t = rnd(2, 6), mv = 0; while (t > 0 && nido(a)) { const dt = yield; t -= dt; mv -= dt; if (mv < 0) mv = rnd(.5, 2.5); const inq = a.n.comida < 40 ? 1 : .35; a.state = a.n.comida < 40 ? 'Reclama a su madre' : 'Duerme en el nido'; if (inq === 1 && Math.random() < dt * .5) squeak(a, .3); pose(a, { curl: .55, crouch: .6, blink: a.bio > .24 ? .6 : 1, sniff: .3, lookYaw: Math.sin(a.t * 1.7) * .4 * inq, lookPitch: Math.sin(a.t * 2.3) * .3 * inq }); a.yaw += Math.sin(a.t * 1.1) * dt * .5 * inq; a.pos.x += (h.x - a.pos.x) * dt * 2; a.pos.z += (h.z - a.pos.z) * dt * 2; }
-  if (!nido(a)) { a.casa = null; log(`${a.name} ya sale del nido.`); yield* salir(a); }
+  const h = a.casa ||= lecho(a); a.free = true; a.speed = 0; a.cria = true; let t = rnd(2, 6), mv = 0; while (t > 0 && nido(a)) { const dt = yield; t -= dt; mv -= dt; if (mv < 0) mv = rnd(.5, 2.5); const inq = a.n.comida < 40 ? 1 : .35; a.state = a.n.comida < 40 ? 'Reclama a su madre' : 'Duerme en el nido'; if (inq === 1 && Math.random() < dt * .5) squeak(a, .3); pose(a, { curl: .55, crouch: .6, blink: a.bio > .24 ? .6 : 1, sniff: .3, lookYaw: Math.sin(a.t * 1.7) * .4 * inq, lookPitch: Math.sin(a.t * 2.3) * .3 * inq }); a.yaw += Math.sin(a.t * 1.1) * dt * .5 * inq; a.pos.x += clamp(h.x - a.pos.x, -.25 * dt, .25 * dt); a.pos.z += clamp(h.z - a.pos.z, -.25 * dt, .25 * dt); }
+  if (!nido(a)) { a.cria = false; log(`${a.name} ya sale del nido.`); yield* salir(a); }
 }
-function* seguirMadre(a) { const m = A[a.madre]; a.state = `Sigue a ${m.name}`; pose(a); yield* go(a, () => m.free ? null : m.pos, { stop: a.S.r + m.S.r + .25, run: dist(a.pos, m.pos) > 2, max: 6 }); }
-function* jugar(a, b) { a.state = `Juega con ${b.name}`; pose(a, { ears: .5 }); squeak(a, .4); if (b.act && /Observa|Explora|Olfatea|alza|Sigue/.test(b.state)) interrupt(b, (function* () { b.state = `Juega con ${a.name}`; pose(b); for (let i = 0; i < 2; i++) yield* go(b, freeSpot(b), { run: true, stop: .4, max: 2.2 }); })()); yield* go(a, () => b.free ? null : b.pos, { run: true, stop: a.S.r + b.S.r + .12, max: 5 }); pose(a, { rear: .8, ears: .5 }); a.speed = 0; yield* wait(1); a.n.animo = Math.min(100, a.n.animo + 5); }
+function* seguirMadre(a) { const m = A[a.madre]; a.state = `Sigue a ${m.name}`; pose(a); yield* go(a, () => m.free ? null : m.pos, { stop: a.sw + m.sw * .4, con: m, run: dist(a.pos, m.pos) > 2, max: 6 }); }
+function* jugar(a, b) { a.state = `Juega con ${b.name}`; pose(a, { ears: .5 }); squeak(a, .4); if (b.act && /Observa|Explora|Olfatea|alza|Sigue/.test(b.state)) interrupt(b, (function* () { b.state = `Juega con ${a.name}`; pose(b); for (let i = 0; i < 2; i++) yield* go(b, freeSpot(b), { run: true, stop: .4, max: 2.2 }); })()); yield* go(a, () => b.free ? null : b.pos, { run: true, stop: .3, con: b, max: 5 }); pose(a, { rear: .8, ears: .5 }); a.speed = 0; yield* wait(1); a.n.animo = Math.min(100, a.n.animo + 5); }
 
 function* groom(a) { a.state = 'Se acicala'; a.speed = 0; pose(a, { groom: 1, sit: .9, fold: .4 }); let t = rnd(4, 8); while (t > 0 && a.n.higiene < 100) { const dt = yield; t -= dt; a.n.higiene = Math.min(100, a.n.higiene + 7 * dt); a.p.groom = Math.sin(a.t * .9) > -.6 ? 1 : .15; } pose(a); yield* wait(.4); }
 function* rear(a) { a.state = 'Se alza a olfatear'; a.speed = 0; pose(a, { rear: 1, sniff: 1, ears: .5 }); let t = rnd(1.6, 3.4); while (t > 0) { t -= yield; a.p.lookYaw = Math.sin(a.t * 1.3) * .6; a.p.lookPitch = Math.sin(a.t * .9) * .25; } pose(a); yield* wait(.5); }
@@ -191,14 +200,14 @@ function* explore(a) {
 }
 function* idle(a) { a.state = 'Observa'; pose(a, { sniff: .8, crouch: .15 }); let t = rnd(1.2, 3); while (t > 0) { t -= yield; const o = follow === a ? cam.position : a.other.pos; a.p.lookYaw = clamp(wrap(Math.atan2(o.x - a.pos.x, o.z - a.pos.z) - a.yaw), -.8, .8); } }
 function* runWheel(a) {
-  if (W.ocupada) return yield* explore(a); a.state = 'Va a la rueda'; pose(a); const w = W.wheel.position; if (!(yield* go(a, { x: w.x + .1, z: w.z + 1.25, id: 'rueda' }, { stop: .25 })) || W.ocupada) return; W.ocupada = a; a.free = true; yield* go(a, { x: w.x, z: w.z }, { stop: .1, ghost: true, max: 4 });
+  if (W.ocupada) return yield* explore(a); a.state = 'Va a la rueda'; pose(a); const w = W.wheel.position; if (!(yield* go(a, { x: w.x + .1, z: w.z + 1.25, id: 'rueda' }, { stop: .25 })) || W.ocupada) return; W.ocupada = a; a.free = true; yield* go(a, { x: w.x, z: w.z + .02 }, { stop: .22, ghost: true, max: 4 });
   a.state = 'Corre en la rueda'; let t = rnd(9, 18), sp = 0; const ry = w.y - W.wheelR + .02;
   while (t > 0 && a.n.energia > 15) { const dt = yield; t -= dt; a.pos.y += (ry - a.pos.y) * Math.min(1, 8 * dt); a.ground = a.pos.y; a.pos.x += (w.x - a.pos.x) * Math.min(1, 4 * dt); a.pos.z += (w.z - a.pos.z) * Math.min(1, 4 * dt); a.yaw += clamp(wrap(Math.PI / 2 - a.yaw), -6 * dt, 6 * dt); sp += (Math.min(1, t) * 3.3 - sp) * Math.min(1, 1.6 * dt); a.treadmill = true; a.speed = sp; a.belt.set(-sp, 0, 0); W.spin.rotation.z += sp / W.wheelR * dt; a.n.energia -= .5 * dt; a.n.animo = Math.min(100, a.n.animo + 1.6 * dt); }
   leaveWheel(a); pose(a, { crouch: .3 }); yield* go(a, { x: w.x + .1, z: w.z + 1.35 }, { stop: .25, ghost: true, max: 4 }); a.free = false;
 }
-function leaveWheel(a) { if (W.ocupada === a) W.ocupada = null; a.treadmill = false; a.belt.set(0, 0, 0); a.speed = 0; a.ground = 0; a.drop = true; }
+function leaveWheel(a) { if (W.ocupada === a) W.ocupada = null; a.treadmill = false; a.belt.set(0, 0, 0); a.speed = 0; a.ground = 0; a.drop = true; a.zona = ''; }
 function* social(a, b) {
-  const igual = a.kind === b.kind; a.state = igual ? `Busca a ${b.name}` : a.kind === 'rata' ? `Se acerca a ${b.name}` : 'Se acerca con cautela'; pose(a, { sniff: 1 }); if (!(yield* go(a, () => b.asleep || b.free ? null : b.pos, { stop: a.S.reach + b.S.r + .1, max: 7 }))) return;
+  const igual = a.kind === b.kind; a.state = igual ? `Busca a ${b.name}` : a.kind === 'rata' ? `Se acerca a ${b.name}` : 'Se acerca con cautela'; pose(a, { sniff: 1 }); if (!(yield* go(a, () => b.asleep || b.free ? null : b.pos, { stop: .3, con: b, max: 7 }))) return;
   a.state = igual ? `Acicala a ${b.name}` : `Olfatea a ${b.name}`; let t = igual ? 3.2 : 2; while (t > 0) { const dt = yield; t -= dt; face(a, b.pos.x, b.pos.z, dt); a.p.sniff = 1; a.p.chew = igual ? .6 : 0; a.p.blink = igual ? .3 : 0; a.p.down = a.sw > b.sw * 1.3 ? .35 : .1; if (igual) b.n.higiene = Math.min(100, b.n.higiene + 4 * dt); } a.trust = Math.min(100, a.trust + 3); b.trust = Math.min(100, b.trust + 3); a.n.animo = Math.min(100, a.n.animo + 5); squeak(b, .5);
 }
 function* flee(a) { a.state = 'Huye de la rata'; pose(a, { ears: 1, crouch: .2, sniff: 0 }); squeak(a, 1); a.stress = 1; yield* go(a, safeSpot(a), { run: true, stop: .3, max: 4 }); a.state = 'Se queda inmóvil'; pose(a, { crouch: .9, sniff: .6, fold: .5 }); a.speed = 0; yield* wait(rnd(.8, 1.8)); a.trust = Math.min(100, a.trust + 1); }
@@ -240,9 +249,10 @@ function step(real) {
     for (const a of list()) {
       if (a.kind === 'raton' && !a.asleep && !a.free && a.stress < .3 && a.n.salud > 6 && !a.act?.fl && a.rival.speed > 2 && dist(a.pos, a.rival.pos) < 1.9 && rnd(0, 1) < dt * 5 * (1 - a.trust / 110)) { const g = flee(a); g.fl = 1; interrupt(a, g); }
       if (!a.act) { pose(a); a.act = choose(a); } if (a.act.next(dt).done) a.act = null;
-      if (!a.treadmill) { a.pos.x += Math.sin(a.yaw) * a.speed * dt; a.pos.z += Math.cos(a.yaw) * a.speed * dt; const hy = a.free && a.kind === 'raton' && dist(a.pos, W.homes.raton) < .72 ? (a.casa?.y ?? W.homes.raton.y) : 0; if (!a.treadmill) { a.pos.y += (hy - a.pos.y) * Math.min(1, 7 * dt); a.ground = a.pos.y; } a.belt.set(0, 0, 0); }
-      if (!a.free) { const r = a.S.r; for (const o of W.obstacles) { const dx = a.pos.x - o.x, dz = a.pos.z - o.z, d = Math.hypot(dx, dz) || .01, m = o.r + r * .9; if (d < m) { a.pos.x = o.x + dx / d * m; a.pos.z = o.z + dz / d * m; } } const b = a.other, dx = a.pos.x - b.pos.x, dz = a.pos.z - b.pos.z, d = Math.hypot(dx, dz) || .01, m = r + b.S.r; if (d < m && !b.free) { const k = (m - d) * (a.sw < b.sw ? .8 : .2); a.pos.x += dx / d * k; a.pos.z += dz / d * k; } }
-      const mg = a.S.r + .35 * a.sw; a.pos.x = clamp(a.pos.x, -6 + mg, 6 - mg); a.pos.z = clamp(a.pos.z, -4 + mg, 4 - mg); a.update(dt, sv);
+      if (!a.treadmill) { a.pos.x += Math.sin(a.yaw) * a.speed * dt; a.pos.z += Math.cos(a.yaw) * a.speed * dt; const z = Fis.zona(a.pos.x, a.pos.z); a.zona = a.kind === 'raton' && z !== 'tronco' ? z : ''; a.pos.y += (a.suelo(a.pos.x, a.pos.z) - a.pos.y) * Math.min(1, 12 * dt); a.ground = a.pos.y; a.belt.set(0, 0, 0); }
+    }
+    const L = list(); for (const a of L) if (!a.esf) { a.update(1e-3, sv); esferas(a); } Fis.resolver(L, dt);
+    for (const a of L) { a.quieto = !a.speed; a.update(dt, sv); esferas(a);
       for (const f of foods) if (f.held === a) { f.o.position.lerp(f.mouth ? a.mouthW : tv.copy(a.handMid).lerp(a.mouthW, .35), Math.min(1, 14 * dt)); f.o.rotation.y += dt * .6; }
     } }
   for (const a of list()) live(a, h); W.polvo(performance.now() / 1000, day);
@@ -256,7 +266,7 @@ function frame() {
 }
 
 // Detalle alto: hebras + procesado de cámara. Ligero: capas de pelo y dibujo directo.
-function quality(a) { a.setStrands(alto ? (a.kind === 'rata' ? 120000 : 80000) : 0); a.setShells(alto ? 14 : a.kind === 'rata' ? shells : Math.round(shells * .8)); }
+function quality(a) { a.setStrands(alto ? (a.kind === 'rata' ? 165000 : 105000) : 0); a.setShells(alto ? 14 : a.kind === 'rata' ? shells : Math.round(shells * .8)); }
 function detail(on) { alto = on; for (const a of list()) { quality(a); crecer(a); } if (on) post.resize(); const b = $('detalle'); b.setAttribute('aria-pressed', on); }
 function draw() {
   // reparto de calidad: detalle completo para los que más se ven; los que quedan fuera del encuadre no se dibujan
@@ -318,6 +328,6 @@ const snap = () => ({ clock, speed, a: Object.fromEntries(Object.entries(A).map(
 addEventListener('pagehide', () => { if (document.body.classList.contains('lista')) store(); });
 function store() { try { localStorage.setItem(KEY, JSON.stringify(snap())); } catch { } }
 let saved = null;
-function restore() { let d = saved; try { d ||= JSON.parse(localStorage.getItem(KEY)); } catch { } if (!d?.a?.rata) return; try { born = 1; clock = d.clock; speed = d.speed in MOT ? d.speed : 1; for (const k in d.a) if (!A[k] && SP[d.a[k].kind]) spawn({ ...d.a[k], id: k, edad: d.a[k].age }); for (const k in A) { const a = A[k], q = d.a[k]; if (!q) continue; Object.assign(a.n, q.n); a.w = q.w; a.age = q.age; a.trust = q.trust; if (q.genes) { a.gest = q.gest || 0; a.papa = q.papa; a.celo = q.celo ?? 1; } if (nido(a)) { const h = lecho(a); a.casa = h; a.place(h.x, h.z, h.yaw); a.pos.y = a.ground = h.y; a.free = true; continue; } const c = !(q.x > 2.3 && q.z < -.9) && W.obstacles.every(o => dist(q, o) > o.r + a.S.r) ? q : freeSpot(a); a.place(c.x, c.z, rnd(0, 6)); } for (const [id, x, z, l] of d.foods) { const f = FOODS.find(f => f.id === id); if (f) { const n = foods.length; drop({ ...f, n: 1 }, x, z, .2); foods[n].left = l; foods[n].def = f; } } } catch (e) { console.warn(e); } }
+function restore() { let d = saved; try { d ||= JSON.parse(localStorage.getItem(KEY)); } catch { } if (!d?.a?.rata) return; try { born = 1; clock = d.clock; speed = d.speed in MOT ? d.speed : 1; for (const k in d.a) if (!A[k] && SP[d.a[k].kind]) spawn({ ...d.a[k], id: k, edad: d.a[k].age }); for (const k in A) { const a = A[k], q = d.a[k]; if (!q) continue; Object.assign(a.n, q.n); a.w = q.w; a.age = q.age; a.trust = q.trust; if (q.genes) { a.gest = q.gest || 0; a.papa = q.papa; a.celo = q.celo ?? 1; } if (nido(a)) { const h = lecho(a); a.casa = h; a.place(h.x, h.z, h.yaw); a.free = true; a.cria = true; continue; } const c = !(q.x > 2.3 && q.z < -.9) && W.obstacles.every(o => dist(q, o) > o.r + a.S.r) ? q : freeSpot(a); a.place(c.x, c.z, rnd(0, 6)); } for (const [id, x, z, l] of d.foods) { const f = FOODS.find(f => f.id === id); if (f) { const n = foods.length; drop({ ...f, n: 1 }, x, z, .2); foods[n].left = l; foods[n].def = f; } } } catch (e) { console.warn(e); } }
 const boot = d => { saved = d?.a ? d : null; init().catch(e => { console.error(e); const m = $('carga')?.querySelector('p'); if (m) m.textContent = 'No se ha podido abrir el terrario. Este navegador necesita WebGL 2; recarga la página o prueba con otro.'; }); };
 window.claude?.hot?.snapshot(() => A.rata && W ? snap() : {}); window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data);
