@@ -30,7 +30,7 @@ export function crearHormona(X) {
 
   function inyecta(a, k) {
     if (a.jer) return; const D = DOSIS[k], tope = TOPE / (a.s * a.gmax); if (a.ghMeta >= tope - .01 && a.bio >= 1) return log(`${a.name} ya no puede crecer más: no cabría en el terrario.`);
-    const g = jeringa(D.color); scene.add(g); J.push(a.jer = { a, g, D, k, t: 0, dado: false }); if (!nido(a)) { a.libreAntes = !!refugio(a); interrupt(a, pinchazo(a)); a.act.es = a.act.ho = a.act.fl = 1; } log(`${a.name} recibe ${D.nombre} de hormona de crecimiento.`);
+    const g = jeringa(D.color); g.scale.setScalar(1e-3); scene.add(g); J.push(a.jer = { a, g, D, k, t: 0, dado: false }); if (!nido(a)) { a.libreAntes = !!refugio(a); interrupt(a, pinchazo(a)); a.act.es = a.act.ho = a.act.fl = 1; } log(`${a.name} recibe ${D.nombre} de hormona de crecimiento.`);
   }
   function efecto({ a, D }) {
     a.ghMeta = Math.min(a.ghMeta * D.x, TOPE / (a.s * a.gmax)); a.ghV = Math.log(a.ghMeta / a.gh) / DURA; if (a.bio < 1) { a.madurar = Math.min(1 - a.bio, (a.madurar || 0) + D.bio); a.madV = a.madurar / DURA; }

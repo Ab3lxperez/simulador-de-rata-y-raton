@@ -1,7 +1,7 @@
 {
   "name": "rata-y-raton",
   "productName": "Rata y Ratón",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Simulador de vida en 3D de ratas y ratones en un terrario",
   "author": "Ab3lxperez",
   "private": true,
