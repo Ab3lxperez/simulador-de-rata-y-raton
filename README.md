@@ -46,7 +46,7 @@ El botón «Detalle» alterna entre el modo alto (hebras reales y efecto de cám
 
 ## Contenido
 
-- `web/`: el simulador. `main.js` (conducta, necesidades e interfaz), `animal.js` (animación procedural), `pelaje.js` (sombreadores del pelo y la piel), `hebras.js` (pelo hebra a hebra), `ojos.js` (iris, párpados y venas), `camara.js` (oclusión, sombras de contacto y profundidad de campo), `mundo.js` (terrario y alimentos).
+- `web/`: el simulador. `main.js` (conducta, necesidades e interfaz), `animal.js` (animación procedural), `pelaje.js` (sombreadores del pelo y la piel), `hebras.js` (pelo hebra a hebra), `ojos.js` (iris, párpados y venas), `camara.js` (oclusión, sombras de contacto y profundidad de campo), `mundo.js` (terrario y alimentos), `detalle.js` (corteza, barro y serrín), `fisica.js` (contactos), `familia.js` (genética y nombres), `vida.js` (peleas, peso y muerte), `restos.js` (descomposición), `hormigas.js` y `escolopendra.js`.
 - `web/luz/`: HDRI «apartment» de Poly Haven (CC0), tomado de `@pmndrs/assets`.
 - `blender/`: `roedores.py` genera los modelos con código; `roedores.blend` es la escena editable.
 - `texturas_originales/`: imágenes de Higgsfield a 2K. `web/tex/` contiene las versiones de 1024 px.
