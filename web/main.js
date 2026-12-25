@@ -8,6 +8,7 @@ import { FUNDADORES, GESTACION, CRECER, MAX_ESPECIE, hijo, pelaje, etapa, parien
 import { strandVolume } from './pelaje.js';
 import { crearFisica, esferas, hueco as roce } from './fisica.js';
 import { Camara } from './camara.js';
+import { crearHormigas, HORMIGAS, MAX as MAXH } from './hormigas.js';
 import { buildWorld, foodFactory, FOODS, HALF } from './mundo.js';
 
 const $ = id => document.getElementById(id), clamp = THREE.MathUtils.clamp, rnd = (a, b) => a + Math.random() * (b - a), dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -46,20 +47,21 @@ function crecer(a) {                                    // aplica el tamaño y l
   const b = clamp(a.bio, 0, 1), g = THREE.MathUtils.lerp(BASE[a.kind], a.gmax, 1 - (1 - b) ** 1.5), S = a.S, B = a.base, w0 = S.g; a.grow(g, b);
   S.reach = B.reach * g; S.r = B.r * g; S.walk = B.walk * (.35 + .65 * g); S.run = B.run * (.35 + .65 * g); S.eat = B.eat * (.45 + .55 * g); S.g = B.g * g ** 2.6; if (a.w) a.w *= S.g / w0;
 }
-let Fis;
+let Fis, horm, lupa = null; const TRAY = [HORMIGAS, ...FOODS], TECLA = [...FOODS, HORMIGAS]; let cuantas = 10;
 const NADIE = { pos: new THREE.Vector3(99, 0, 99), S: { r: 0 }, free: true, speed: 0, sw: 1, act: null };
 const adulto = a => a.bio >= 1, nido = a => a.bio < .28, crias = m => list().filter(c => c.madre === m.id && nido(c)), near = (a, f) => list().filter(o => o !== a && f(o)).sort((x, y) => dist(a.pos, x.pos) - dist(a.pos, y.pos))[0];
 Object.defineProperties(Animal.prototype, { other: { get() { return near(this, o => !o.free) || near(this, () => true) || NADIE; } }, rival: { get() { return near(this, o => o.kind !== this.kind && adulto(o)) || near(this, o => o.kind !== this.kind) || NADIE; } } });
 
 async function init() {
-  const [tx, g1, g2] = await Promise.all([Promise.all(names.map(tex)), GL.loadAsync('rata.glb'), GL.loadAsync('raton.glb')]);
+  const [tx, g1, g2, g3] = await Promise.all([Promise.all(names.map(tex)), GL.loadAsync('rata.glb'), GL.loadAsync('raton.glb'), GL.loadAsync('hormiga.glb')]);
   T = Object.fromEntries(names.map((n, i) => [n, tx[i]])); const strand = strandVolume(); T.food.wrapS = T.food.wrapT = THREE.ClampToEdgeWrapping;
   W = buildWorld(scene, renderer, T, low); makeFood = foodFactory(T);
   Fis = crearFisica(W); const venas = veinTexture(); kits = { rata: { gltf: g1, tex: { pelt: T.ratfur, skin: T.skin, tail: T.tail, strand, venas } }, raton: { gltf: g2, tex: { pelt: T.mousefur, skin: T.skin, tail: T.tail, strand, venas } } };
+  horm = crearHormigas({ scene, gltf: g3, W, Fis, foods, list, remove, log: s => log(s), color: CRUMB, art, chillido: a => squeak(a, .7) });
   for (const f of Object.values(FUNDADORES)) spawn(f);
   home(); detail(alto); restore(); buildUI(); $('carga').remove(); document.body.classList.add('lista'); renderer.setAnimationLoop(frame);
   for (const [id, x, z] of born ? [] : [['pienso', .3, .4], ['pipas', 2.0, 2.4]]) drop(FOODS.find(f => f.id === id), x, z, .4);
-  window.__sim = { get Fis() { return Fis; }, esferas, draw, post, detail, spawn, hijo, crecer, refrescar, list, FUNDADORES, solo(...ids) { for (const k in A) if (!ids.includes(k)) { scene.remove(A[k].group); delete A[k]; } }, fam: { cortejo, parto, amamantar, enNido }, A, W, foods, cam, orbit, drop, FOODS, renderer, scene, step, setClock: h => clock = h, setSpeed: v => speed = v, getClock: () => clock, set: (a, g) => { a.act = g; }, acts: { eat, drink, sleep, groom, wheel: runWheel, rear } };
+  window.__sim = { horm, verHormiga, give, HORMIGAS, setFollow, get Fis() { return Fis; }, esferas, draw, post, detail, spawn, hijo, crecer, refrescar, list, FUNDADORES, solo(...ids) { for (const k in A) if (!ids.includes(k)) { scene.remove(A[k].group); delete A[k]; } }, fam: { cortejo, parto, amamantar, enNido }, A, W, foods, cam, orbit, drop, FOODS, renderer, scene, step, setClock: h => clock = h, setSpeed: v => speed = v, getClock: () => clock, set: (a, g) => { a.act = g; }, acts: { eat, drink, sleep, groom, wheel: runWheel, rear } };
 }
 
 // ---------- comida ----------
@@ -115,7 +117,7 @@ function* go(a, tgt, { run = false, stop = .1, max = 14, ghost = false, con = nu
     const want = (stopgo ? 0 : run ? S.run : S.walk) * clamp(1.25 - Math.abs(e) * .9, .12, 1) * clamp(d / (.5 * S.scale + .1), .35, 1) * (a.n.salud < 30 ? .5 : 1); a.speed += (want - a.speed) * Math.min(1, 9 * dt); a.p.lookYaw = clamp(e * .6, -.5, .5); }
   a.speed = 0; return false;
 }
-const smell = (a, f) => (f.by && f.by !== a ? .3 : 1) * f.def.like[a.kind] / (1 + dist(a.pos, f) * .18);
+const smell = (a, f) => (f.horm && a.n.comida > 30 ? 1 / (1 + f.horm * .22) : 1) * (f.by && f.by !== a ? .3 : 1) * f.def.like[a.kind] / (1 + dist(a.pos, f) * .18);
 function* eat(a, f) {
   a.state = `Huele ${art(f.def)}`; pose(a, { sniff: 1 }); f.by = a; a.speed = 0; const look = t => { a.p.lookYaw = clamp(wrap(Math.atan2(f.x - a.pos.x, f.z - a.pos.z) - a.yaw), -.8, .8); };
   let t = rnd(.4, 1.1); while (t > 0) { t -= yield; look(); }
@@ -227,11 +229,26 @@ function* flee(a) { a.state = 'Huye de la rata'; pose(a, { ears: 1, crouch: .2, 
 function* faint(a) { a.state = 'Está muy débil'; a.speed = 0; pose(a, { crouch: 1, down: .8, blink: .75, sniff: .1, fold: .8 }); a.asleep = true; yield* wait(3); a.asleep = false; }
 function* petted(a) { a.state = 'Disfruta de la caricia'; a.speed = 0; pose(a, { crouch: .7, blink: .85, fold: .6, sniff: .1, lookPitch: .2 }); yield* wait(1.8); }
 
+// ---------- hormigas ----------
+function* picada(a) {                                    // huye de ellas y luego se las quita con patas y boca
+  a.state = '¡Le pican las hormigas!'; a.asleep = false; pose(a, { ears: 1, sniff: 0 }); squeak(a, 1); a.stress = Math.max(a.stress, .4); a.picor = 0; let b = null, bs = -1; for (let i = 0; i < 10; i++) { const c = freeSpot(a), s = Math.min(3, dist(a.pos, c)) + Math.min(...horm.lista.filter(h => h.est !== 'muerde').map(h => dist(h.pos, c)), 3); if (s > bs) { bs = s; b = c; } }
+  if (horm.guerra?.vic === a) { a.state = 'Huye del enjambre'; const h = W.homes[a.kind]; yield* go(a, Math.random() < .6 ? { x: h.x, z: h.z } : b, { run: true, stop: .35, max: 6 }); } else yield* go(a, b, { run: true, stop: .4, max: 2.6 }); a.speed = 0; a.state = 'Se sacude las hormigas'; pose(a, { groom: 1, sit: .85, fold: .5 }); let t = .5, n = 0;
+  while (t > 0 || horm.enCima(a).length) { const dt = yield; t -= dt; a.p.groom = 1; if (t <= 0) { const h = horm.enCima(a)[0]; if (!h || ++n > 14) break; t = rnd(.28, .55); if (Math.random() < .15) comerHormiga(a, h); else horm.suelta(h, 1); } }
+  a.prot = a.t + (horm.n > 10 ? rnd(7, 11) : rnd(30, 60)); a.trust = Math.max(0, a.trust - .5); pose(a, { groom: .8, sit: .8 }); yield* wait(1.2);
+}
+function comerHormiga(a, h) { horm.quita(h); a.n.comida = Math.min(100, a.n.comida + (a.kind === 'rata' ? 1.2 : 4)); a.n.animo = Math.min(100, a.n.animo + 2); crunch(a); if (lupa === h) lupa = null; }
+function* cazar(a) {
+  a.caza = a.t + rnd(20, 40) * (horm.n > 30 ? 1 : 2.5); for (let k = horm.n > 30 ? 2 : 1; k > 0; k--) { const h = horm.presa(a, 2.6); if (!h) return; a.state = 'Acecha a una hormiga'; pose(a, { sniff: 1, down: .3, ears: .6 }); if (!(yield* go(a, () => h.muerta || h.est === 'dentro' ? null : h.pos, { run: true, stop: a.S.reach * .95, max: 3.2 }))) return;
+    pose(a, { down: 1, ears: .4 }); let t = .28; while (t > 0) { const dt = yield; t -= dt; face(a, h.pos.x, h.pos.z, dt, 8); } if (h.muerta || dist(a.pos, h.pos) > a.S.reach + .28) continue;
+    const p = h.pos.clone(); comerHormiga(a, h); horm.furia(p, 1.4, 5); a.state = 'Se come una hormiga'; log(`${a.name} se come una hormiga.`); pose(a, { chew: 1, sit: .5, sniff: .2 }); yield* wait(1.1); }
+}
+
 function choose(a) {
   if (nido(a)) return enNido(a); if (a.gest >= GESTACION) return parto(a);
   const n = a.n, R = () => rnd(.75, 1.25), C = [], night = 1 - day; const f = foods.filter(f => !f.held && !f.gone && f.o.position.y < .5 && !(f.miss?.[a.kind] > a.t)).sort((x, y) => smell(a, y) - smell(a, x))[0];
   if (n.salud < 6) { if (n.agua < 20 && (n.agua <= n.comida || !f)) return drink(a); if (f && n.comida < 60) return eat(a, f); return faint(a); }
   if (f && n.comida < 94) C.push([(100 - n.comida) * 1.15 * smell(a, f) + (f.age < 8 ? 22 : 0) + 6, () => eat(a, f)]);
+  if (horm.n && adulto(a) && !((a.caza ??= a.t + rnd(10, 60)) > a.t) && horm.presa(a, 2.2)) C.push([rnd(14, 46) + (100 - n.comida) * .3, () => cazar(a)]);
   C.push([(100 - n.agua) ** 1.25 * .42 * R(), () => drink(a)], [(100 - n.energia) ** 1.3 * .30 * (1 + .5 * day) * R(), () => sleep(a)], [(100 - n.higiene) * .62 * R() + rnd(0, 14), () => groom(a)], [rnd(14, 34) * (.8 + .4 * night), () => explore(a)], [rnd(4, 26), () => idle(a)], [rnd(2, 22), () => rear(a)]);
   const hijos = crias(a), fam = !adulto(a) && A[a.madre], ami = list().filter(b => b !== a && !b.asleep && !b.free), p = novia(a);
   if (a.sex === 'h' && hijos.length) { const m = Math.min(...hijos.map(c => c.n.comida)); if (m < 72) C.push([(100 - m) * 1.15, () => amamantar(a)]); }
@@ -258,9 +275,10 @@ const sv = new THREE.Vector3(), tv = new THREE.Vector3(), clk = new THREE.Clock(
 const MOT = { 0: 0, 1: 1, 4: 1.7, 12: 3 };
 function step(real) {
   const mot = MOT[speed]; if (!mot) return; const h = real * speed / 60; clock = (clock + h) % 24; day = W.sky(clock); const total = real * mot, N = Math.ceil(total / .025), dt = total / N; scene.updateMatrixWorld(); cam.updateMatrixWorld(); sv.copy(W.sun.position).normalize().transformDirection(cam.matrixWorldInverse);
-  for (let i = 0; i < N; i++) { physFood(dt);
+  for (let i = 0; i < N; i++) { physFood(dt); if (horm.n) horm.paso(dt);
     for (const a of list()) {
       if (a.kind === 'raton' && !a.asleep && !a.free && a.stress < .3 && a.n.salud > 6 && !a.act?.fl && a.rival.speed > 2 && dist(a.pos, a.rival.pos) < 1.9 && rnd(0, 1) < dt * 5 * (1 - a.trust / 110)) { const g = flee(a); g.fl = 1; interrupt(a, g); }
+      if (a.mord && a.picor > .7 && !a.free && !a.cria && a.act && !a.act.ho && a.n.salud > 6) { const g = picada(a); g.ho = 1; interrupt(a, g); }
       const w0 = a.yaw; if (!a.act) { pose(a); a.act = choose(a); } if (a.act.next(dt).done) a.act = null;
       { let dw = a.yaw - w0; if (a.ew && dw * a.ew < 0) dw *= 1 - .9 * Math.min(1, Math.abs(a.ew) * 1.6); a.gira = a.treadmill ? dw / dt : (a.gira || 0) + (dw / dt - (a.gira || 0)) * (1 - Math.exp(-dt / .07)); a.yaw = w0 + a.gira * dt; }           // no gira contra el cuerpo que toca
       if (!a.treadmill) { let vx = Math.sin(a.yaw) * a.speed, vz = Math.cos(a.yaw) * a.speed; const cn = vx * (a.ex || 0) + vz * (a.ez || 0); if (cn < 0) { const e2 = Math.max(.05, a.ex * a.ex + a.ez * a.ez), c = cn / e2 * Math.min(1, Math.sqrt(e2) * 1.4); vx -= c * a.ex; vz -= c * a.ez; } a.pos.x += vx * dt; a.pos.z += vz * dt; const z = Fis.zona(a.pos.x, a.pos.z); a.zona = a.kind === 'raton' && z !== 'tronco' ? z : ''; a.pos.y += (a.suelo(a.pos.x, a.pos.z) - a.pos.y) * Math.min(1, 12 * dt); a.ground = a.pos.y; a.belt.set(0, 0, 0); }
@@ -274,7 +292,8 @@ function step(real) {
 function frame() {
   const real = Math.min(clk.getDelta(), .08); step(real);
   if (follow) { tv.copy(follow.pos).setY(follow.pos.y + .42 * follow.sw).sub(orbit.target).multiplyScalar(1 - Math.exp(-4 * real)); orbit.target.add(tv); cam.position.add(tv); }
-  orbit.target.set(clamp(orbit.target.x, -5, 5), clamp(orbit.target.y, .1, 2), clamp(orbit.target.z, -3.5, 3.5)); orbit.update(); cam.position.y = Math.max(cam.position.y, .12); draw();
+  if (lupa) { if (lupa.muerta || lupa.est === 'dentro') lupa = otraHormiga(); if (!lupa) setFollow(null); else { tv.copy(lupa.pos).addScaledVector(lupa.up, .1 * lupa.L).sub(orbit.target).multiplyScalar(1 - Math.exp(-7 * real)); orbit.target.add(tv); cam.position.add(tv); } }
+  orbit.target.set(clamp(orbit.target.x, lupa ? -5.8 : -5, lupa ? 5.8 : 5), clamp(orbit.target.y, lupa ? -.02 : .1, 2), clamp(orbit.target.z, lupa ? -3.8 : -3.5, lupa ? 3.8 : 3.5)); orbit.update(); cam.position.y = Math.max(cam.position.y, lupa ? .06 : .12); draw();
   acc += real; frames++; if (acc > 2.5) { const fps = frames / acc; acc = frames = 0; if (!document.hidden) afinar(fps); }
   if ((uiT += real) > .25) { uiT = 0; paint(); } if ((saveT += real) > 5) { saveT = 0; store(); }
 }
@@ -298,13 +317,15 @@ function draw() {
   // reparto de calidad: detalle completo para los que más se ven; los que quedan fuera del encuadre no se dibujan
   cam.updateMatrixWorld(); vis.setFromProjectionMatrix(pvm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const cola = list().map(a => [a, cam.position.distanceTo(a.pos)]).sort((x, y) => x[1] / x[0].sw - y[1] / y[0].sw); let i = 0;
   for (const [a, d] of cola) { bola.center.copy(a.pos).y += .4 * a.sw; bola.radius = 2.2 * a.sw; if (!(a.group.visible = vis.intersectsSphere(bola))) continue; const pr0 = i++ < 3 ? 1 : i < 7 ? .5 : .3;  if (alto) a.setShells(pr0 < 1 || d / a.sw > 13 ? 8 : 14); a.U.uFot.value = (a.U.uFot.value + 1) % 32; a.U.uPix.value = 2 * Math.tan(cam.fov * Math.PI / 360) / (alto ? post.sy : renderer.domElement.height); a.lod(d, frac * pr0, a.U.uPix.value); }
+  const HV = horm.dibuja(cam, 2 * Math.tan(cam.fov * Math.PI / 360) / (alto ? post.sy : renderer.domElement.height));
   if (!alto) return renderer.render(scene, cam);
   // enfoque: el animal seguido o el más centrado, con el cuerpo entero (y sus vecinos próximos) dentro de la zona nítida
   cam.updateMatrixWorld(); sunV.copy(W.sun.position).normalize().transformDirection(cam.matrixWorldInverse); let suj = null, best = 1e9; const z = a => -tv.copy(a.pos).setY(a.pos.y + .4 * a.sw).applyMatrix4(cam.matrixWorldInverse).z;
   for (const a of list()) { if (!a.group.visible) continue; const d = z(a), c = Math.hypot(tv.x, tv.y) / d + (follow === a ? -9 : 0) - .5 * a.sw / d; if (d > .2 && c < best) { best = c; suj = a; } }
   const zo = -tv.copy(orbit.target).applyMatrix4(cam.matrixWorldInverse).z, zs = suj ? z(suj) : zo, m = suj ? 1.3 * suj.sw : .5; let n0 = zs - m, n1 = zs + m; for (const a of list()) if (a.group.visible) { const d = z(a); if (d > zs * .6 && d < zs * 1.7) { n0 = Math.min(n0, d - 1.3 * a.sw); n1 = Math.max(n1, d + 1.3 * a.sw); } }
+  if (lupa) { const d = -tv.copy(lupa.pos).applyMatrix4(cam.matrixWorldInverse).z; n0 = d - .8 * lupa.L; n1 = d + .9 * lupa.L; }
   n0 = Math.max(.1, n0); if (!banda.y || post.n < 2) banda.set(n0, n1); else { banda.x += (n0 - banda.x) * .15; banda.y += (n1 - banda.y) * .15; }
-  post.mover(cola.map(q => q[0])); post.render(scene, cam, banda, sunV, performance.now() / 1000);
+  post.mover([...cola.map(q => q[0]), ...HV]); post.render(scene, cam, banda, sunV, performance.now() / 1000);
 }
 
 // ---------- interfaz ----------
@@ -313,24 +334,28 @@ function buildUI() {
   for (const k of ['rata', 'raton']) { const f = $('f-' + k); f.querySelector('.fam').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; sel0[k] = b.dataset.id; if (follow && follow.kind === k) setFollow(A[sel0[k]]); refrescar(); }); f.querySelector('.mas').addEventListener('click', e => { const on = f.classList.toggle('abierta'); e.currentTarget.setAttribute('aria-expanded', on); }); f.querySelector('.adoptar').addEventListener('click', () => adoptar(A[sel0[k]])); }
   refrescar(); for (const k of ['rata', 'raton']) $('f-' + k).querySelector('.barras').innerHTML = BARS.map(([b, l]) => `<div class="b" role="meter" aria-label="${l}" aria-valuemin="0" aria-valuemax="100" data-b="${b}"><span>${l}</span><i><u></u></i></div>`).join('');
   const r2 = new THREE.WebGLRenderer({ alpha: true, antialias: true }); r2.setSize(144, 144); r2.toneMapping = THREE.ACESFilmicToneMapping; const s2 = new THREE.Scene(), c2 = new THREE.PerspectiveCamera(28, 1, .1, 20), l2 = new THREE.DirectionalLight(0xffffff, 3.2); l2.position.set(-2, 4, 3); s2.add(l2, new THREE.HemisphereLight(0xffffff, 0xb08a60, 2.2));
-  $('bandeja').innerHTML = FOODS.map((f, i) => `<button type="button" data-f="${f.id}" aria-pressed="false" title="${f.note} (tecla ${i + 1})"><img alt="" draggable="false"><b>${f.name}</b></button>`).join('');
-  FOODS.forEach((f, i) => { const g = new THREE.Group(); for (let j = 0; j < Math.min(3, f.n); j++) { const o = makeFood(f); o.scale.setScalar(f.n > 1 ? .62 : 1); if (f.n > 1) o.position.set((j - 1) * .8, j === 1 ? .35 : -.25, j === 1 ? -.4 : .2); o.rotation.set(.1, .6 + j * 1.1 + (f.id === 'manzana' ? 1.9 : 0), .12 * j); g.add(o); } s2.add(g); const d = f.n > 1 ? 5.4 : 5; c2.position.set(1.2, 2.6, d); c2.lookAt(0, 0, 0); r2.render(s2, c2); $('bandeja').children[i].firstElementChild.src = r2.domElement.toDataURL(); s2.remove(g); }); r2.dispose(); r2.forceContextLoss();
-  let drag = null; const pickFood = id => { sel = sel?.id === id ? null : FOODS.find(f => f.id === id); showSel(); };
-  $('bandeja').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b) drag = { f: FOODS.find(f => f.id === b.dataset.f), x: e.clientX, y: e.clientY, on: false }; });
+  $('bandeja').innerHTML = TRAY.map((f, i) => `<button type="button" data-f="${f.id}" aria-pressed="false" title="${f.note} (tecla ${TECLA.indexOf(f) + 1})"><img alt="" draggable="false"><b>${f.name}</b></button>`).join('');
+  TRAY.forEach((f, i) => { const g = new THREE.Group(); if (f === HORMIGAS) g.add(horm.muestra()); else for (let j = 0; j < Math.min(3, f.n); j++) { const o = makeFood(f); o.scale.setScalar(f.n > 1 ? .62 : 1); if (f.n > 1) o.position.set((j - 1) * .8, j === 1 ? .35 : -.25, j === 1 ? -.4 : .2); o.rotation.set(.1, .6 + j * 1.1 + (f.id === 'manzana' ? 1.9 : 0), .12 * j); g.add(o); } s2.add(g); const d = f === HORMIGAS ? 4.6 : f.n > 1 ? 5.4 : 5; c2.position.set(1.2, 2.6, d); c2.lookAt(0, 0, 0); r2.render(s2, c2); $('bandeja').children[i].firstElementChild.src = r2.domElement.toDataURL(); s2.remove(g); }); r2.dispose(); r2.forceContextLoss();
+  let drag = null; const pickFood = id => { sel = sel?.id === id ? null : TRAY.find(f => f.id === id); showSel(); };
+  $('bandeja').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b) drag = { f: TRAY.find(f => f.id === b.dataset.f), x: e.clientX, y: e.clientY, on: false }; });
   addEventListener('pointermove', e => { if (!drag) return; if (!drag.on && drag.y - e.clientY > 26) { drag.on = true; const g = $('fantasma'); g.src = $('bandeja').querySelector(`[data-f=${drag.f.id}] img`).src; g.hidden = false; } if (drag.on) $('fantasma').style.transform = `translate(${e.clientX - 36}px,${e.clientY - 36}px)`; });
   const end = e => { if (drag?.on) { $('fantasma').hidden = true; const p = hit(e.clientX, e.clientY); if (e.type === 'pointerup' && p) give(drag.f, p); drag.used = true; } const d = drag; setTimeout(() => { if (drag === d) drag = null; }); }; addEventListener('pointerup', end); addEventListener('pointercancel', end);
   $('bandeja').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !drag?.used) pickFood(b.dataset.f); });
-  addEventListener('keydown', e => { if (e.target.closest?.('button') && (e.key === ' ' || e.key === 'Enter')) return; const i = +e.key - 1; if (FOODS[i]) pickFood(FOODS[i].id); else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (sel) give(sel, freeSpot(A.rata)); } else if (e.key === 'Escape') { sel = null; setFollow(null); showSel(); } });
+  addEventListener('keydown', e => { if (e.target.closest?.('button') && (e.key === ' ' || e.key === 'Enter')) return; const i = +e.key - 1; if (TECLA[i]) pickFood(TECLA[i].id); else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (sel) give(sel, freeSpot(A.rata)); } else if (e.key === 'Escape') { sel = null; setFollow(null); showSel(); } });
   let dn = null; const cv = renderer.domElement; cv.addEventListener('pointerdown', e => dn = { x: e.clientX, y: e.clientY, t: performance.now() });
-  cv.addEventListener('pointerup', e => { if (!dn || Math.hypot(e.clientX - dn.x, e.clientY - dn.y) > 7 || performance.now() - dn.t > 500) return; const a = hitAnimal(e.clientX, e.clientY); if (a && !sel) return pet(a); const p = hit(e.clientX, e.clientY); if (sel && p) give(sel, p); else if (!sel) hint('Elige primero un alimento de la bandeja.'); });
+  cv.addEventListener('pointerup', e => { if (!dn || Math.hypot(e.clientX - dn.x, e.clientY - dn.y) > 7 || performance.now() - dn.t > 500) return; const a = hitAnimal(e.clientX, e.clientY); if (!sel && horm.n) { aim(e.clientX, e.clientY); let b = null, bd = 1; for (const h of horm.lista) { const q = ray.ray.distanceToPoint(h.pos) / Math.max(.6 * h.L, .014 * cam.position.distanceTo(h.pos)); if (h.group.visible && q < bd) { bd = q; b = h; } } if (b && (!a || b.vic === a || cam.position.distanceTo(b.pos) < cam.position.distanceTo(a.pos))) return verHormiga(b); } if (a && !sel) return pet(a); const p = hit(e.clientX, e.clientY); if (sel && p) give(sel, p); else if (!sel) hint('Elige primero un alimento de la bandeja.'); });
+  $('cuantas').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { cuantas = +b.dataset.n; showSel(); } });
+  $('verh').addEventListener('click', () => verHormiga(otraHormiga())); $('quitah').addEventListener('click', () => { const l = lupa; horm.vaciar(); if (l) setFollow(null); paint(); log('Las hormigas ya no están en el terrario.'); store(); });
   $('ritmo').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { speed = +b.dataset.v; showSpeed(); } }); $('sonido').addEventListener('click', e => { sound = !sound; e.currentTarget.setAttribute('aria-pressed', sound); if (sound) { audio(); squeak(A.raton, .6); } });
   $('detalle').addEventListener('click', () => { frac = 1; tuned = 0; detail(!alto); try { localStorage.setItem(KEY + '-detalle', alto ? 'alto' : 'ligero'); } catch { } });
   for (const k of ['rata', 'raton']) $('f-' + k).querySelector('.seguir').addEventListener('click', () => { const a = A[sel0[k]]; setFollow(follow === a ? null : a); }); $('todo').addEventListener('click', () => setFollow(null)); showSpeed(); paint();
 }
-const give = (f, p) => { drop(f, p.x, p.z); for (const a of Object.values(A)) if (!a.asleep && a.act && /Observa|Olfatea|Explora|alza/.test(a.state)) interrupt(a, null); log(f.note); };
-const showSel = () => { for (const b of $('bandeja').children) b.setAttribute('aria-pressed', b.dataset.f === sel?.id); document.body.classList.toggle('eligiendo', !!sel); hint(sel ? `Toca el serrín para soltar: ${sel.name.toLowerCase()}.` : 'Elige un alimento o arrástralo al terrario. Toca un animal para acariciarlo.'); };
+const give = (f, p) => { if (f === HORMIGAS) { const k = horm.lanzar(p.x, p.z, cuantas); paint(); return log(k ? f.note : `Ya hay ${MAXH} hormigas: no caben más.`); } drop(f, p.x, p.z); for (const a of Object.values(A)) if (!a.asleep && a.act && /Observa|Olfatea|Explora|alza/.test(a.state)) interrupt(a, null); log(f.note); };
+const showSel = () => { for (const b of $('bandeja').children) b.setAttribute('aria-pressed', b.dataset.f === sel?.id); document.body.classList.toggle('eligiendo', !!sel); document.body.classList.toggle('lanzando', sel === HORMIGAS); for (const b of $('cuantas').children) b.setAttribute('aria-pressed', +b.dataset.n === cuantas); hint(sel ? sel === HORMIGAS ? `Toca el terreno para lanzar ${cuantas === 1 ? 'una hormiga' : cuantas + ' hormigas'}.` : `Toca el serrín para soltar: ${sel.name.toLowerCase()}.` : 'Elige un alimento o las hormigas y suéltalos en el terrario. Toca un animal para acariciarlo.'); };
 const showSpeed = () => { for (const b of $('ritmo').children) b.setAttribute('aria-pressed', +b.dataset.v === speed); };
-function setFollow(a) { follow = a; if (a) sel0[a.kind] = a.id; refrescar(); $('todo').hidden = !a; const q = a ? a.sw : 0; if (a) { const y = a.yaw + 1.0; orbit.target.copy(a.pos).setY(.42 * q); cam.position.copy(orbit.target).add(tv.set(Math.sin(y) * 3.9, 1.5, Math.abs(Math.cos(y)) * 3.6 + 1.4).multiplyScalar(q * 1.05 + .12)); } else home(); }
+const otraHormiga = () => horm.lista.filter(h => h.est !== 'dentro' && h.est !== 'cae').sort((x, y) => x.pos.distanceTo(orbit.target) - y.pos.distanceTo(orbit.target))[0] || null;
+function verHormiga(h) { if (!h) return; follow = null; refrescar(); lupa = h; banda.y = 0; orbit.minDistance = .34; $('todo').hidden = false; orbit.target.copy(h.pos); const y = h.yaw + .8, r = 3.6 * h.L; cam.position.copy(h.pos).add(tv.set(Math.sin(y) * r, r * .55, Math.cos(y) * r)); cam.position.x = clamp(cam.position.x, -5.9, 5.9); paint(); }
+function setFollow(a) { lupa = null; orbit.minDistance = 1.2; follow = a; if (a) sel0[a.kind] = a.id; refrescar(); $('todo').hidden = !a; const q = a ? a.sw : 0; if (a) { const y = a.yaw + 1.0; orbit.target.copy(a.pos).setY(.42 * q); cam.position.copy(orbit.target).add(tv.set(Math.sin(y) * 3.9, 1.5, Math.abs(Math.cos(y)) * 3.6 + 1.4).multiplyScalar(q * 1.05 + .12)); } else home(); paint(); }
 function home() { const v = innerWidth < innerHeight; orbit.target.set(0, v ? 0 : .5, 0); v ? cam.position.set(1, 8.5, 12) : cam.position.set(1.2, 4.3, 10.4); }
 const ray = new THREE.Raycaster(), nd = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const aim = (x, y) => ray.setFromCamera(nd.set(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2), cam);
@@ -338,6 +363,7 @@ function hit(x, y) { aim(x, y); const p = ray.ray.intersectPlane(plane, new THRE
 function hitAnimal(x, y) { aim(x, y); let b = null, bd = 1e9; for (const a of Object.values(A)) { const c = a.pos.clone().setY(a.pos.y + .45 * a.sw), d = ray.ray.distanceToPoint(c); if (d < Math.max(.62 * a.sw, .22) && d < bd) { b = a; bd = d; } } return b; }
 function pet(a) { sel0[a.kind] = a.id; refrescar(); a.trust = Math.min(100, a.trust + 4); a.n.animo = Math.min(100, a.n.animo + 6); squeak(a, .5); if (!a.asleep && !a.free && !/^Come|Bebe/.test(a.state)) interrupt(a, petted(a)); log(`${a.name} se deja acariciar.`); }
 function paint() {
+  { const n = horm.n, c = $('hormis'); c.hidden = !n; c.classList.toggle('con', !$('todo').hidden); if (n) c.firstElementChild.textContent = `${n} hormiga${n > 1 ? 's' : ''}`; }
   const hh = Math.floor(clock), mm = Math.floor(clock % 1 * 60 / 10) * 10; $('hora').textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`; $('fase').textContent = clock > 21 || clock < 6 ? 'noche' : clock < 8 ? 'amanece' : clock > 19 ? 'atardece' : 'día';
   for (const k of ['rata', 'raton']) { const a = A[sel0[k]] || A[k], f = $('f-' + k), e = etapa(a.bio); f.querySelector('.estado').textContent = a.state; f.querySelector('.datos').textContent = `${k === 'rata' ? 'Rata' : a.sex === 'h' ? 'Ratona' : 'Ratón'} ${a.sex === 'h' ? 'hembra' : 'macho'} ${pelaje(a.genes)}, ${e === 'cría' || e === 'joven' ? e : e + o_a(a)}. ${a.w.toFixed(a.w > 60 ? 0 : 1).replace('.', ',')} g, ${Math.floor(a.age)} días.` + (a.gest ? ` Espera crías: ${Math.round(a.gest / GESTACION * 100)}\u00a0%.` : ''); f.querySelector('.adoptar').hidden = !adoptable(a); for (const b of f.querySelectorAll('.b')) { const v = Math.round(a.n[b.dataset.b]); b.setAttribute('aria-valuenow', v); b.querySelector('u').style.width = v + '%'; b.classList.toggle('baja', v < 25); } }
 }
@@ -353,10 +379,10 @@ function squeak(a, v) { if (!sound) return; const c = audio(), t = c.currentTime
 function crunch(a) { if (!sound) return; const c = audio(), b = c.createBuffer(1, 900, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < 900; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / 900) ** 3; const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = b; f.type = 'bandpass'; f.frequency.value = a.kind === 'rata' ? 2300 : 4200; g.gain.value = .11; s.connect(f).connect(g).connect(c.destination); s.start(); }
 
 // ---------- guardar / recuperar ----------
-const snap = () => ({ clock, speed, a: Object.fromEntries(Object.entries(A).map(([k, a]) => [k, { n: { ...a.n }, w: a.w, age: a.age, trust: a.trust, x: a.pos.x, z: a.pos.z, kind: a.kind, name: a.name, sex: a.sex, genes: a.genes, bio: a.bio, madre: a.madre, padre: a.padre, gest: a.gest, papa: a.papa, celo: a.celo }])), foods: foods.map(f => [f.def.id, +f.x.toFixed(2), +f.z.toFixed(2), +f.left.toFixed(2)]) });
+const snap = () => ({ clock, speed, horm: horm.guardar(), a: Object.fromEntries(Object.entries(A).map(([k, a]) => [k, { n: { ...a.n }, w: a.w, age: a.age, trust: a.trust, x: a.pos.x, z: a.pos.z, kind: a.kind, name: a.name, sex: a.sex, genes: a.genes, bio: a.bio, madre: a.madre, padre: a.padre, gest: a.gest, papa: a.papa, celo: a.celo }])), foods: foods.map(f => [f.def.id, +f.x.toFixed(2), +f.z.toFixed(2), +f.left.toFixed(2)]) });
 addEventListener('pagehide', () => { if (document.body.classList.contains('lista')) store(); });
 function store() { try { localStorage.setItem(KEY, JSON.stringify(snap())); } catch { } }
 let saved = null;
-function restore() { let d = saved; try { d ||= JSON.parse(localStorage.getItem(KEY)); } catch { } if (!d?.a?.rata) return; try { born = 1; clock = d.clock; speed = d.speed in MOT ? d.speed : 1; for (const k in d.a) if (!A[k] && SP[d.a[k].kind]) spawn({ ...d.a[k], id: k, edad: d.a[k].age }); for (const k in A) { const a = A[k], q = d.a[k]; if (!q) continue; Object.assign(a.n, q.n); a.w = q.w; a.age = q.age; a.trust = q.trust; if (q.genes) { a.gest = q.gest || 0; a.papa = q.papa; a.celo = q.celo ?? 1; } if (nido(a)) { const h = lecho(a); a.casa = h; a.place(h.x, h.z, h.yaw); a.free = true; a.cria = true; continue; } const c = !(q.x > 2.3 && q.z < -.9) && W.obstacles.every(o => dist(q, o) > o.r + a.S.r) ? q : freeSpot(a); a.place(c.x, c.z, rnd(0, 6)); } for (const [id, x, z, l] of d.foods) { const f = FOODS.find(f => f.id === id); if (f) { const n = foods.length; drop({ ...f, n: 1 }, x, z, .2); foods[n].left = l; foods[n].def = f; } } } catch (e) { console.warn(e); } }
+function restore() { let d = saved; try { d ||= JSON.parse(localStorage.getItem(KEY)); } catch { } if (!d?.a?.rata) return; try { born = 1; horm.recuperar(d.horm); clock = d.clock; speed = d.speed in MOT ? d.speed : 1; for (const k in d.a) if (!A[k] && SP[d.a[k].kind]) spawn({ ...d.a[k], id: k, edad: d.a[k].age }); for (const k in A) { const a = A[k], q = d.a[k]; if (!q) continue; Object.assign(a.n, q.n); a.w = q.w; a.age = q.age; a.trust = q.trust; if (q.genes) { a.gest = q.gest || 0; a.papa = q.papa; a.celo = q.celo ?? 1; } if (nido(a)) { const h = lecho(a); a.casa = h; a.place(h.x, h.z, h.yaw); a.free = true; a.cria = true; continue; } const c = !(q.x > 2.3 && q.z < -.9) && W.obstacles.every(o => dist(q, o) > o.r + a.S.r) ? q : freeSpot(a); a.place(c.x, c.z, rnd(0, 6)); } for (const [id, x, z, l] of d.foods) { const f = FOODS.find(f => f.id === id); if (f) { const n = foods.length; drop({ ...f, n: 1 }, x, z, .2); foods[n].left = l; foods[n].def = f; } } } catch (e) { console.warn(e); } }
 const boot = d => { saved = d?.a ? d : null; init().catch(e => { console.error(e); const m = $('carga')?.querySelector('p'); if (m) m.textContent = 'No se ha podido abrir el terrario. Este navegador necesita WebGL 2; recarga la página o prueba con otro.'; }); };
 window.claude?.hot?.snapshot(() => A.rata && W ? snap() : {}); window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data);

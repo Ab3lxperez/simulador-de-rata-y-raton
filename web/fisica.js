@@ -80,5 +80,7 @@ export function crearFisica(W) {
   // auditoría: traspaso máximo actual, relativo al tamaño del animal
   function traspaso(L) { let P = 0, q = ''; for (const a of L) { if (!a.esf) continue; esferas(a, 1); } for (let i = 0; i < L.length; i++) { const a = L[i]; for (let j = i + 1; j < L.length; j++) { const b = L[j]; if (a.cria && b.cria || !a.esf || !b.esf) continue; const d = -hueco(a, b) / Math.min(a.sw, b.sw); if (d > P) { P = d; q = `${a.name}·${b.name}: ${a.state} / ${b.state}`; } }
       for (const e of a.esf || []) for (const o of F) { if (o.id === 'rueda' && a.treadmill) continue; p.set(e.wx, e.wy, e.wz); const d = (e.r - o.f(p)) / a.sw; if (d > P && Math.hypot(n.x, n.z) > .35) { P = d; q = `${a.name}·${o.id}: ${a.state}`; } } } return [P, q]; }
-  return { formas: F, zona, suelo, resolver, cola, empujar, traspaso };
+  // objeto más próximo a un punto (para bichos pequeños)
+  const C = { d: 9, x: 0, y: 1, z: 0 }; function cerca(q, m) { C.d = 9; for (const o of F) { if (Math.hypot(q.x - o.x, q.z - o.z) > o.R + m) continue; const d = o.f(p.copy(q)); if (d < C.d) { C.d = d; C.x = n.x; C.y = n.y; C.z = n.z; } } return C; }
+  return { formas: F, zona, suelo, resolver, cola, empujar, traspaso, cerca };
 }
