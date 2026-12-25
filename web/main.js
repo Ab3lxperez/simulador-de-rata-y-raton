@@ -14,8 +14,8 @@ const $ = id => document.getElementById(id), clamp = THREE.MathUtils.clamp, rnd 
 const tactil = matchMedia('(pointer:coarse)').matches || innerWidth < 700, low = tactil && (navigator.hardwareConcurrency || 4) < 4, KEY = 'roedores-v1';
 
 const SP = {
-  rata: { scale: 1, fur: .150, tail_r: .094, tailRep: 9, walk: 1.5, run: 4.6, reach: .98, g: 320, eat: 1, r: .55, snout: 1, look: { belly: 0xb8aea1, freq: 6.2, gain: 1.22, tail: 0xffffff, ear: 0xe9b899, lid: 0x4d3c2e, whisk: 0x5a524b } },
-  raton: { scale: .45, fur: .132, tail_r: .050, tailRep: 12, walk: 1.0, run: 3.7, reach: .46, g: 21, eat: .30, r: .27, snout: .95, look: { belly: 0xb5a58c, freq: 11, gain: 1.18, tail: 0xffffff, ear: 0xe6b69c, lid: 0x5c4937, whisk: 0x8d857a } } };
+  rata: { scale: 1, fur: .150, tail_r: .094, tailRep: 9, walk: 1.5, run: 4.6, reach: .98, g: 320, eat: 1, r: .55, snout: 1, look: { belly: 0xb8aea1, freq: 6.2, gain: 1.22, tail: 0xffffff, ear: 0xe9b899, lid: 0x1f1813, whisk: 0x5a524b } },
+  raton: { scale: .45, fur: .132, tail_r: .050, tailRep: 12, walk: 1.0, run: 3.7, reach: .46, g: 21, eat: .30, r: .27, snout: .95, look: { belly: 0xb5a58c, freq: 11, gain: 1.18, tail: 0xffffff, ear: 0xe6b69c, lid: 0x1f1813, whisk: 0x8d857a } } };
 const list = () => Object.values(A), o_a = a => a.sex === 'h' ? 'a' : 'o', BASE = { rata: .24, raton: .30 };
 
 // ---------- escena ----------
@@ -94,12 +94,17 @@ const POSE0 = { sit: 0, down: 0, rear: 0, curl: 0, crouch: 0, chew: 0, groom: 0,
 const pose = (a, o = {}) => Object.assign(a.p, POSE0, o);
 function* wait(t) { while (t > 0) t -= yield; }
 function face(a, tx, tz, dt, k = 5) { const e = wrap(Math.atan2(tx - a.pos.x, tz - a.pos.z) - a.yaw); a.yaw += clamp(e, -k * dt, k * dt); return Math.abs(e); }
+// encajada en un hueco estrecho: recula girando hacia el lado libre y, si no basta, se encoge un momento para salir
+function* recular(a) {
+  if (a.treadmill || a.cria) return; const u = a.enc ||= { x: 99, z: 99, n: 0 }; if (Math.hypot(a.pos.x - u.x, a.pos.z - u.z) > .8 * a.sw) { u.x = a.pos.x; u.z = a.pos.z; u.n = 0; } if (++u.n < 2) return;
+  const giro = (u.n % 4 < 2 ? 1 : -1) * 1.5; if (u.n > 3) a.prieto = 5; let t = 1.3; while (t > 0) { const dt = yield; t -= dt; a.speed += (-.55 * a.S.walk - a.speed) * Math.min(1, 6 * dt); a.yaw += giro * dt; } a.speed = 0;
+}
 function* go(a, tgt, { run = false, stop = .1, max = 14, ghost = false, con = null } = {}) {
   let t = 0, burst = rnd(1.2, 3.5), best = 1e9, stuck = 0, boca = null; const S = a.S, pt = typeof tgt === 'function' ? tgt : () => tgt; a.quieto = false;
   while (t < max) { const dt = yield; t += dt; const g0 = pt(); if (!g0) return false; let g = g0, d = dist(a.pos, g); if (d < stop || (con && a.esf && con.esf && roce(a, con) < .05 * a.sw)) { a.speed = 0; return true; }
     const za = Fis.zona(a.pos.x, a.pos.z), zg = Fis.zona(g.x, g.z);                       // a los refugios se entra y se sale por la boca
     if (za !== zg && !a.treadmill) { const D = za === 'tronco' || (!za && zg === 'tronco') ? W.homes.rata.door : za === 'maceta' || (!za && zg === 'maceta') ? W.homes.raton.door : null; if (D && !za && dist(a.pos, D) < .3 * a.sw + .15) boca = D; if (D && dist(a.pos, D) > 2) boca = null; if (D && boca !== D) { g = D; d = dist(a.pos, g) || .01; } }
-    const av = dist(a.pos, g0) + (g !== g0 ? 9 + d : 0); if (av < best - .05) { best = av; stuck = 0; } else if ((stuck += dt) > 2.6) { a.speed = 0; return false; }
+    const av = dist(a.pos, g0) + (g !== g0 ? 9 + d : 0); if (av < best - .05) { best = av; stuck = 0; } else if ((stuck += dt) > 2.6) { a.speed = 0; yield* recular(a); return false; }
     let dx = (g.x - a.pos.x) / d, dz = (g.z - a.pos.z) / d;
     if (!ghost && !za && !(zg && (g === g0 || d < 1))) for (const o of W.obstacles) { if (g.id && g.id === o.id) continue; const ox = a.pos.x - o.x, oz = a.pos.z - o.z, od = Math.hypot(ox, oz) || .01, R = o.r + S.r + .35; if (od < R && d > .3) { const k = (R - od) / .45, sg = Math.sign(ox * dz - oz * dx) || 1; dx += ox / od * k + -oz / od * -sg * k * .9; dz += oz / od * k + ox / od * -sg * k * .9; } }
     if (a.esf) { const m = a.esf[5]; for (const o of list()) { if (o === a || o === con || !o.esf || dist(a.pos, o.pos) > 2.4) continue; let bd = 9, q; for (const f of o.esf) { const k = Math.hypot(m.wx - f.wx, m.wz - f.wz) - f.r; if (k < bd) { bd = k; q = f; } } const R = .42 * a.sw + .12; if (bd > R || d < bd) continue; const k = (R - bd) / R * 1.6, ox = m.wx - q.wx, oz = m.wz - q.wz, od = Math.hypot(ox, oz) || .01, sg = Math.sign(ox * dz - oz * dx) || 1; dx += ox / od * k * .8 + oz / od * sg * k; dz += oz / od * k * .8 - ox / od * sg * k; } }   // rodea a los demás por el lado libre
@@ -252,7 +257,7 @@ function step(real) {
       if (!a.treadmill) { a.pos.x += Math.sin(a.yaw) * a.speed * dt; a.pos.z += Math.cos(a.yaw) * a.speed * dt; const z = Fis.zona(a.pos.x, a.pos.z); a.zona = a.kind === 'raton' && z !== 'tronco' ? z : ''; a.pos.y += (a.suelo(a.pos.x, a.pos.z) - a.pos.y) * Math.min(1, 12 * dt); a.ground = a.pos.y; a.belt.set(0, 0, 0); }
     }
     const L = list(); for (const a of L) if (!a.esf) { a.update(1e-3, sv); esferas(a); } Fis.resolver(L, dt);
-    for (const a of L) { a.quieto = !a.speed; a.update(dt, sv); esferas(a);
+    for (const a of L) { a.prieto = Math.max(0, (a.prieto || 0) - dt); a.apr = (a.apr || 1) + ((a.prieto ? .62 : 1) - (a.apr || 1)) * Math.min(1, 3 * dt); a.quieto = !a.speed; a.update(dt, sv); esferas(a);
       for (const f of foods) if (f.held === a) { f.o.position.lerp(f.mouth ? a.mouthW : tv.copy(a.handMid).lerp(a.mouthW, .35), Math.min(1, 14 * dt)); f.o.rotation.y += dt * .6; }
     } }
   for (const a of list()) live(a, h); W.polvo(performance.now() / 1000, day);

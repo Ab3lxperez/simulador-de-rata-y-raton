@@ -54,7 +54,7 @@ export class Animal {
     this.g = g; this.group.scale.setScalar(g); const niño = 1 - clamp(bio / .8, 0, 1), hs = 1 + .38 * niño; this.hs = hs; this.bones.head.scale.setScalar(hs); this.fur = THREE.MathUtils.smoothstep(bio, .05, .26);
     const e = .35 + .65 * THREE.MathUtils.smoothstep(bio, .04, .4); this.bones.earL.scale.setScalar(e); this.bones.earR.scale.setScalar(e);
     const on = this.fur > .02; this.m.pelo.visible = on; this.m.guarda.visible = on && !this.alto; if (this.hebras) this.hebras.visible = on && this.alto; this.m.bigote.visible = bio > .12;
-    this.U.uPelaje.value = this.fur; this.U.uLen.value = this.S.fur * this.s * (this.alto ? 1 : .62) * this.fur * (1 + .35 * niño); this.ojosCerrados = bio < .24; this.lids.skin.color.set(this.S.look.lid).lerp(new THREE.Color(0xe3a99c), 1 - this.fur * .8);
+    this.U.uPelaje.value = this.fur; this.U.uLen.value = this.S.fur * this.s * (this.alto ? 1 : .62) * this.fur * (1 + .35 * niño); this.ojosCerrados = bio < .24; this.lids.skin.color.set(this.S.look.lid).lerp(new THREE.Color(0xe3a99c), (1 - this.fur) * .9);
   }
   coat(g) { const al = g.c === 'cc', ne = !al && g.a === 'aa'; this.U.uCapa.value.set(+ne, +al, g.tono, g.calor); this.U.uBelly.value.set(al ? 0xf0e8de : ne ? 0x35312f : this.S.look.belly); if (!al && !ne) this.U.uBelly.value.multiplyScalar(.55 + .45 * g.tono); this.mat.oreja.color.set(this.S.look.ear); if (ne) this.mat.oreja.color.multiplyScalar(.55); if (ne) this.mat.cola.color.set(0x9a8880); }
   lod(dist, frac) { const h = this.hebras; if (!h?.visible) return; const k = clamp(1.15 - (dist / this.sw - 4) / 16, .12, 1) * frac; h.geometry.instanceCount = h.geometry.userData.total * k | 0; this.U.uWid.value = .00118 * this.sw / Math.sqrt(k); }

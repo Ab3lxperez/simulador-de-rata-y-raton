@@ -119,7 +119,7 @@ export function makeMaterials(tex, S, look) {
       hFino = tri(vRest/uS*19., vRestN).g; sk = mix(vec3(dot(sk, vec3(.33))), sk, .92)*(.46+.42*hSkin+.24*hFino); float pelo = smoothstep(.0, .22, vMask.x); vec3 q = vRest/uS;
       if (q.y > .60 && q.z > .45) pelo = max(pelo, .92); pelo *= uPelaje;          // cerco del ojo oscuro
       float arr = q.y < .10 ? .5+.5*sin(q.z*170.+sin(q.x*60.)*1.2) : .5; hSkin += (arr-.5)*.22+hFino*.5; sk *= .90+.16*arr; desn = 1.-pelo;   // pliegues de los dedos
-      sk = mix(sk, vec3(.52,.205,.195)*(.62+.5*hFino), smoothstep(1.06, 1.12, q.z)*.85); sk *= vec3(1.04,.93,.90);
+      sk = mix(sk, vec3(.46,.225,.205)*(.62+.5*hFino), smoothstep(1.06, 1.12, q.z)*.85); sk *= 1.-.62*exp(-pow(q.x/.0055, 2.))*smoothstep(1.02, 1.07, q.z)*smoothstep(.585, .555, q.y); sk *= vec3(1.04,.93,.90);
       vec3 und = mix(pelt(vRest)*.34, uBelly*.6, vMask.y);
       diffuseColor.rgb = mix(sk, und, pelo)*mix(.5, 1., vMask.z);`)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = bump(normal, -vViewPosition, hSkin, .011*uS);')
@@ -173,7 +173,7 @@ export function makeMaterials(tex, S, look) {
         if (vMask.y > 1.5) c = vec3(.42,.33,.27); else {
           vec3 ft = pelt(vRest); c = ft*uGain*(.66+.55*vRnd.y)*(.90+.18*fract(vMech.y*7.7)); float liso = max(uCapa.x, uCapa.y), negro = step(.72, vRnd.z)*(1.-uCapa.y);                    // agutí: base gris, banda ocre, punta oscura
           vec3 ag = mix(c*vec3(.42,.40,.40), c*vec3(1.56,1.38,1.19), smoothstep(.36,.62,vT)*(1.-smoothstep(.84,1.,vT))); negro = max(negro*.75, vMech.z); ag = mix(ag, ag*.34, max(negro*.8, smoothstep(.86,1.,vT)*(1.-uCapa.y))); ag = mix(ag, c, liso);
-          float bl = smoothstep(.15, .85, vMask.y+(vRnd.x-.5)*.4); c = mix(ag, uBelly*(.72+.5*vRnd.y), bl); vec3 qq = vRest/uS; c = mix(c, vec3(.50,.46,.425)*(.7+.5*vRnd.y), smoothstep(.80,.96,qq.z)*smoothstep(.545,.485,qq.y)*.85*(1.-uCapa.x));      // barbilla clara
+          float bl = smoothstep(.15, .85, vMask.y+(vRnd.x-.5)*.4); c = mix(ag, uBelly*(.72+.5*vRnd.y), bl); vec3 qq = vRest/uS; c = mix(c, vec3(.50,.46,.425)*(.7+.5*vRnd.y), smoothstep(.80,.96,qq.z)*smoothstep(.545,.485,qq.y)*.65*(1.-uCapa.x));      // barbilla clara
           c *= mix(mix(.50, .20, smoothstep(.2, .5, vMask.x)), 1.14, smoothstep(.02, .72, vT))*mix(.55, 1., vMask.z)*mix(1.05, .84, clamp(vMech.x, 0., 1.)*(1.-vMech.z)); }
         diffuseColor.rgb = c; diffuseColor.a = clamp(vCov*1.05, .0, 1.)*(vMask.y > 1.5 ? .5 : 1.); { float d = fract(52.9829189*fract(dot(gl_FragCoord.xy+mod(uFot, 32.)*5.588238, vec2(.06711056,.00583715)))+vRnd.x*7.31+vRnd.z*3.17); if (diffuseColor.a < d*.98+.01) discard; diffuseColor.a = 1.; }`)
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')

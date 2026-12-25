@@ -65,8 +65,8 @@ class Anatomy:
             d = smin(d, ell(p, hd(x*.062, sn(.96), .525), (.044*h,.110*h,.052*h)), .055)   # belfos
             d = smin(d, ell(p, hd(x*.095, .70, .57), (.10*h,.16*h,.12*h)), .06)            # carrillos
             d = smin(d, ell(p, hd(x*.092, .755, .700), (.040*h,.085*h,.040*h)), .06)          # arco de la ceja
-        d = smin(d, cone(p, s.nose, hd(0, sn(1.04), .54), .027*h, .041*h), .03)
-        for x in (1, -1): d = smin(d, ell(p, tuple(np.array(s.nose)+[x*.020*h, .004, .004]), (.018*h,.019*h,.020*h)), .010)      # aletas de la nariz
+        d = smin(d, cone(p, s.nose, hd(0, sn(1.04), .54), .023*h, .043*h), .03)
+        for x in (1, -1): d = smin(d, ell(p, tuple(np.array(s.nose)+[x*.020*h, .004, .004]), (.0165*h,.019*h,.0185*h)), .010)      # aletas de la nariz
         d = smin(d, cone(p, (0,-.86,.42), (0,-1.06,.36), .20, s.S['tail_r']+.02), .10)        # raíz de la cola
         return d
     def jaw(s, p):
@@ -205,9 +205,9 @@ def fur_len(A, p):
     L *= step(.050, .115, p[:, 2])+(np.abs(p[:, 0]) < .14)*(1-step(.05, .115, p[:, 2]))
     return np.clip(L, 0, 1)
 def belly_mask(p, n):     # vientre claro: solo la cara inferior del tronco, nunca las patas
-    x = np.abs(p[:, 0]); b = step(.05, -.60, n[:, 2])*step(.58, .36, p[:, 2])*step(.29, .16, x)*step(-.86, -.62, p[:, 1])
+    x = np.abs(p[:, 0]); b = step(.05, -.60, n[:, 2])*step(.58, .36, p[:, 2])*step(.29, .16, x)*step(-.86, -.62, p[:, 1])*(1-step(.14, .28, p[:, 1])*step(.08, .14, x))
     pecho = step(.50, .36, p[:, 2])*step(.10, .30, p[:, 1])*step(.13, .05, x)*.8
-    return np.maximum(np.maximum(b, pecho), step(.545, .47, p[:, 2])*step(.62, .84, p[:, 1]))
+    return np.maximum(np.maximum(b, pecho), step(.545, .47, p[:, 2])*step(.50, .72, p[:, 1])*(1-.55*step(.06, .13, np.abs(p[:, 0]))))
 def comb_dir(A, p, n):
     c = np.zeros_like(p); c[:, 1] = -1; side = step(.05, .30, np.abs(p[:, 0]))
     c[:, 2] = -.75*side*step(.55, .1, p[:, 1])-.12

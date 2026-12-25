@@ -44,8 +44,8 @@ export function buildWorld(scene, renderer, T, low) {
 
   // refugio de la rata: medio tronco abierto hacia el frente
   const log = new THREE.Group(); log.position.set(3.9, 0, -2.35);
-  log.add(tronco(low)); scene.add(log);
-  obstacles.push({ x: 2.6, z: -2.4, r: .3, h: 1.35 }, { x: 5.2, z: -2.4, r: .3, h: 1.35 }, { x: 3.9, z: -4, r: 1.2 }, { x: 2.55, z: -1.35, r: .22 }, { x: 5.25, z: -1.35, r: .22 });
+  log.scale.set(1.09, 1.09, 1); log.add(tronco(low)); scene.add(log);
+  obstacles.push({ x: 2.5, z: -2.4, r: .3, h: 1.45 }, { x: 5.3, z: -2.4, r: .3, h: 1.35 }, { x: 3.9, z: -4, r: 1.2 }, { x: 2.44, z: -1.35, r: .22 }, { x: 5.36, z: -1.35, r: .22 });
 
   // refugio del ratón: maceta de barro tumbada
   const pot = new THREE.Group(); pot.position.set(4.65, .75, 1.45); pot.scale.setScalar(1.34); const pp = [[.10, -.6], [.385, -.6], [.40, -.585], [.555, .485], [.60, .49], [.63, .505], [.642, .53], [.642, .69], [.632, .713], [.61, .725], [.575, .722], [.555, .705], [.545, .66], [.52, .5], [.365, -.47], [.34, -.50], [.10, -.50], [.10, -.6]].map(p => new THREE.Vector2(...p));

@@ -5,9 +5,9 @@ const CUERPO = [['hips', 0, -.06, -.27, .34], ['hips', 0, -.05, .10, .44], ['spi
 const v = new THREE.Vector3(), n = new THREE.Vector3(), w1 = new THREE.Vector3(), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), PISO = (x, z) => { const e = Math.max(Math.abs(x) / 6, Math.abs(z) / 4); return -.03 + .025 * Math.sin(x * 2.3 + z) * Math.cos(z * 2.9 - x) + .22 * Math.pow(Math.max(0, e - .84) / .16, 2); };
 
 // esferas del cuerpo en el sistema del animal (se refrescan tras cada pose)
-export function esferas(a) {
+export function esferas(a, apr = a.apr || 1) {              // apr < 1: encogida para salir de un hueco
   const E = a.esf ||= CUERPO.map(() => ({ x: 0, y: 0, z: 0, r: 0, wx: 0, wy: 0, wz: 0 })), s = a.s, g = a.g, gordo = 1 + .10 * clamp(a.fat || 0, -.4, 1.2), hs = a.hs || 1;
-  for (let i = 0; i < CUERPO.length; i++) { const [b, x, y, z, r] = CUERPO[i], h = b === 'head' ? hs : 1; v.set(x, y, z).multiplyScalar(s * h).applyQuaternion(a[b].q).add(a[b].g).multiplyScalar(g); const e = E[i]; e.x = v.x; e.y = v.y; e.z = v.z; e.r = (r * h * (i < 4 ? gordo : 1) + .02) * s * g; }
+  for (let i = 0; i < CUERPO.length; i++) { const [b, x, y, z, r] = CUERPO[i], h = b === 'head' ? hs : 1; v.set(x, y, z).multiplyScalar(s * h).applyQuaternion(a[b].q).add(a[b].g).multiplyScalar(g); const e = E[i]; e.x = v.x; e.y = v.y; e.z = v.z; e.r = (r * h * (i < 4 ? gordo : 1) + .02) * s * g * apr; }
   return mundo(a);
 }
 export function mundo(a) { const c = Math.cos(a.yaw), s = Math.sin(a.yaw); for (const e of a.esf) { e.wx = a.pos.x + e.x * c + e.z * s; e.wz = a.pos.z - e.x * s + e.z * c; e.wy = a.pos.y + e.y; } return a.esf; }
@@ -21,7 +21,7 @@ export function crearFisica(W) {
   W.pot.updateWorldMatrix(true, true); const pm = W.pot.children[0], inv = pm.matrixWorld.clone().invert(), dir = new THREE.Matrix3().setFromMatrix4(pm.matrixWorld), K = 1.34, wp = W.wheel.position, WR = W.wheelR;
   const Rint = u => u < .5 ? .36 + .16 * (u + .5) : .52 + .03 * (u - .5) / .22;
   const F = [
-    { id: 'tronco', x: 3.9, z: -2.45, R: 2.1, f(p) { const dx = p.x - 3.9, dy = p.y + .05, q = Math.hypot(dx, dy) || 1e-6, a = q - 1.34, dz = p.z + 2.45, b = Math.sign(dz) * Math.max(Math.abs(dz) - 1.38, 0), l = Math.hypot(a, b) || 1e-6; n.set(a * dx / q, a * dy / q, b).divideScalar(l); return l - .12; } },
+    { id: 'tronco', x: 3.9, z: -2.45, R: 2.25, f(p) { const dx = p.x - 3.9, dy = p.y + .05, q = Math.hypot(dx, dy) || 1e-6, a = q - 1.46, dz = p.z + 2.45, b = Math.sign(dz) * Math.max(Math.abs(dz) - 1.38, 0), l = Math.hypot(a, b) || 1e-6; n.set(a * dx / q, a * dy / q, b).divideScalar(l); return l - .12; } },
     { id: 'maceta', x: 4.65, z: 1.45, R: 1.25, f(p) { v.copy(p).applyMatrix4(inv); const q = Math.hypot(v.x, v.z) || 1e-6; G.d = 1e9; seg(q, v.y, .385, -.55, .54, .5, .035); seg(q, v.y, .595, .5, .595, .72, .05); seg(q, v.y, 0, -.55, .385, -.55, .05); n.set(G.x * v.x / q, G.y, G.x * v.z / q).applyMatrix3(dir).normalize(); return G.d * K; } },
     { id: 'rueda', x: wp.x, z: wp.z, R: 1.35, f(p) { const dx = p.x - wp.x, dy = p.y - wp.y, dz = p.z - wp.z, q = Math.hypot(dx, dy) || 1e-6; G.d = 1e9; seg(q, dz, WR, -.42, WR, .42, .03); seg(q, dz, 0, -.42, WR, -.42, .03); n.set(G.x * dx / q, G.x * dy / q, G.y); let d = G.d; if (p.z < wp.z - .3) for (const s of [-1, 1]) { G.d = d; const g0 = G.d; seg(dx, dy, 0, 0, s * .86, -1.28, 0); if (G.d < g0 || true) { const k = clamp((dx * s * .86 - dy * 1.28) / (.86 * .86 + 1.28 * 1.28), 0, 1), x = dx - s * .86 * k, y = dy + 1.28 * k, z = dz + .56, l = Math.hypot(x, y, z) || 1e-6; if (l - .04 < d) { d = l - .04; n.set(x / l, y / l, z / l); } } } return d; } },
     { id: 'agua', x: -4.1, z: 2.2, R: .8, f(p) { const dx = p.x + 4.1, dz = p.z - 2.2, q = Math.hypot(dx, dz) || 1e-6, a = q - .74, b = p.y - .31; if (a < 0 && b < 0) { if (a > b) { n.set(dx / q, 0, dz / q); return a; } n.set(0, 1, 0); return b; } const A = Math.max(a, 0), B = Math.max(b, 0), l = Math.hypot(A, B) || 1e-6; n.set(A * dx / q, B, A * dz / q).divideScalar(l); return l; } } ];
@@ -29,7 +29,7 @@ export function crearFisica(W) {
   const R0 = W.rama; for (let i = 0; i < R0.length - 1; i++) { const a = R0[i], b = R0[i + 1], ab = b.clone().sub(a), L2 = ab.lengthSq(); if (Math.min(a.y, b.y) < 1.3) F.push({ id: 'rama', x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, R: Math.sqrt(L2) / 2 + .12, f(p) { n.copy(p).sub(a); const k = clamp(n.dot(ab) / L2, 0, 1); n.addScaledVector(ab, -k); const l = n.length() || 1e-6; n.divideScalar(l); return l - .12; } }); }
 
   const enPot = (x, z) => { v.set(x, .75, z).applyMatrix4(inv); return v.y > -.52 && v.y < .74 && Math.abs(v.z) < Rint(v.y); };
-  const zona = (x, z) => Math.abs(x - 3.9) < 1.28 && z < -1.05 ? 'tronco' : enPot(x, z) ? 'maceta' : Math.abs(x - wp.x) < 1 && Math.abs(z - wp.z) < .42 ? 'rueda' : '';
+  const zona = (x, z) => Math.abs(x - 3.9) < 1.40 && z < -1.05 ? 'tronco' : enPot(x, z) ? 'maceta' : Math.abs(x - wp.x) < 1 && Math.abs(z - wp.z) < .42 ? 'rueda' : '';
   // altura del suelo que pisa un animal: lecho, fondo curvo de la maceta o rodillo de la rueda
   function suelo(x, z, dentro) {
     if (dentro === 'maceta') { v.set(x, .75, z).applyMatrix4(inv); if (v.y > -.52 && v.y < .74) { const R = Rint(v.y), q = Math.min(Math.abs(v.z), R * .85); return Math.max(PISO(x, z), .75 - K * Math.sqrt(R * R - q * q) + .01); } }
@@ -69,7 +69,7 @@ export function crearFisica(W) {
   // la comida suelta rueda al empujarla
   function empujar(f, L, R) { const q = f.o.position; let m = false; for (const a of L) { if (f.by === a || Math.abs(a.pos.x - q.x) > 1.6 || Math.abs(a.pos.z - q.z) > 1.6 || !a.esf) continue; for (const e of [...a.esf, ...a.legs.map(l => ({ wx: l.w.x, wy: .06 * a.sw + a.pos.y, wz: l.w.z, r: .09 * a.sw }))]) { const S = e.r + R * .8, dy = e.wy - q.y; if (Math.abs(dy) >= S) continue; const x = q.x - e.wx, z = q.z - e.wz, d = Math.hypot(x, z) || 1e-6, k = Math.sqrt(S * S - dy * dy) - d; if (k > .004) { q.x += x / d * k; q.z += z / d * k; f.o.rotation.y += k * 2 * Math.sign(x * z || 1); m = true; } } } return m; }
   // auditoría: traspaso máximo actual, relativo al tamaño del animal
-  function traspaso(L) { let P = 0, q = ''; for (const a of L) { if (!a.esf) continue; esferas(a); } for (let i = 0; i < L.length; i++) { const a = L[i]; for (let j = i + 1; j < L.length; j++) { const b = L[j]; if (a.cria && b.cria || !a.esf || !b.esf) continue; const d = -hueco(a, b) / Math.min(a.sw, b.sw); if (d > P) { P = d; q = `${a.name}·${b.name}: ${a.state} / ${b.state}`; } }
+  function traspaso(L) { let P = 0, q = ''; for (const a of L) { if (!a.esf) continue; esferas(a, 1); } for (let i = 0; i < L.length; i++) { const a = L[i]; for (let j = i + 1; j < L.length; j++) { const b = L[j]; if (a.cria && b.cria || !a.esf || !b.esf) continue; const d = -hueco(a, b) / Math.min(a.sw, b.sw); if (d > P) { P = d; q = `${a.name}·${b.name}: ${a.state} / ${b.state}`; } }
       for (const e of a.esf || []) for (const o of F) { if (o.id === 'rueda' && a.treadmill) continue; p.set(e.wx, e.wy, e.wz); const d = (e.r - o.f(p)) / a.sw; if (d > P && Math.hypot(n.x, n.z) > .35) { P = d; q = `${a.name}·${o.id}: ${a.state}`; } } } return [P, q]; }
   return { formas: F, zona, suelo, resolver, cola, empujar, traspaso };
 }
