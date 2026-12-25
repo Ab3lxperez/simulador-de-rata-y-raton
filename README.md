@@ -42,7 +42,7 @@ python3 -m http.server 8000 --directory web
 
 Después abre <http://localhost:8000>. Requiere WebGL 2.
 
-El botón «Detalle» alterna entre el modo alto (hebras reales y efecto de cámara) y el ligero, que es el de partida en móviles. Si el equipo va justo, la página baja la calidad sola.
+Se dibuja siempre con la calidad máxima (pelo hebra a hebra y efectos de cámara), así que conviene una tarjeta gráfica dedicada.
 
 ## Contenido
 

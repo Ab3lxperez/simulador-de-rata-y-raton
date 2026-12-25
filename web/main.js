@@ -15,7 +15,7 @@ import { crearHormigas, HORMIGAS } from './hormigas.js';
 import { buildWorld, foodFactory, FOODS, HALF } from './mundo.js';
 
 const $ = id => document.getElementById(id), clamp = THREE.MathUtils.clamp, rnd = (a, b) => a + Math.random() * (b - a), dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-const tactil = matchMedia('(pointer:coarse)').matches || innerWidth < 700, low = tactil && (navigator.hardwareConcurrency || 4) < 4, KEY = 'roedores-v1';
+const KEY = 'roedores-v1';
 
 const SP = {
   rata: { scale: 1, fur: .150, tail_r: .094, tailRep: 9, walk: 1.5, run: 4.6, reach: .98, g: 320, eat: 1, r: .55, snout: 1, look: { belly: 0xb8aea1, freq: 6.2, gain: 1.08, tail: 0xffffff, ear: 0xe9b899, lid: 0x1f1813, whisk: 0x5a524b } },
@@ -25,8 +25,8 @@ const list = () => Object.values(A), o_a = a => a.sex === 'h' ? 'a' : 'o', BASE 
 // ---------- escena ----------
 const renderer = new THREE.WebGLRenderer({ canvas: $('vista'), antialias: devicePixelRatio < 2.5, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-const post = new Camara(renderer), sunV = new THREE.Vector3(), eyeV = new THREE.Vector3(), eyeW = new THREE.Vector3(), vis = new THREE.Frustum(), pvm = new THREE.Matrix4(), bola = new THREE.Sphere(); let alto = !low, frac = 1; try { const q = localStorage.getItem(KEY + '-detalle'); if (q) alto = q === 'alto'; } catch { }
-const RS = [1, .85, .72, .6, .5], banda = new THREE.Vector2(); let nRS = devicePixelRatio >= 2.5 ? 2 : devicePixelRatio > 1.5 ? 1 : 0, shells = low ? 18 : 30;
+const post = new Camara(renderer), sunV = new THREE.Vector3(), eyeV = new THREE.Vector3(), eyeW = new THREE.Vector3(), vis = new THREE.Frustum(), pvm = new THREE.Matrix4(), bola = new THREE.Sphere();
+const banda = new THREE.Vector2();            // calidad máxima siempre: no hay modo ligero ni rebaja automática
 const scene = new THREE.Scene(); scene.background = new THREE.Color();
 const cam = new THREE.PerspectiveCamera(36, 1, .08, 60); cam.position.set(1.6, 5.8, 14.2);
 const orbit = new OrbitControls(cam, renderer.domElement); Object.assign(orbit, { enableDamping: !matchMedia('(prefers-reduced-motion:reduce)').matches, dampingFactor: .07, minDistance: 1.2, maxDistance: 22, minPolarAngle: .15, maxPolarAngle: 1.5, enablePan: true }); orbit.target.set(0, .5, 0);
@@ -40,7 +40,7 @@ function traslada(dx, dz) { const t = orbit.target, x = THREE.MathUtils.clamp(t.
   cv.addEventListener('pointerdown', e => { desliza.v.set(0, 0, 0); if (e.button !== 1 || e.pointerType !== 'mouse') return; e.preventDefault(); Object.assign(desliza, { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp }); cv.setPointerCapture(e.pointerId); cv.style.cursor = 'grabbing'; });
   cv.addEventListener('pointermove', e => { if (e.pointerId !== desliza.id) return; if (!(e.buttons & 4)) return fin(e); if (follow || lupa) sueltaCamara(); enSuelo(desliza.x, desliza.y, a); enSuelo(e.clientX, e.clientY, b); a.sub(b); traslada(a.x, a.z); $('todo').hidden = false; const dt = Math.max(.004, (e.timeStamp - desliza.t) / 1000); desliza.v.lerp(a.divideScalar(dt).setY(0).clampLength(0, 14), .4); Object.assign(desliza, { x: e.clientX, y: e.clientY, t: e.timeStamp }); });
   cv.addEventListener('pointerup', fin); cv.addEventListener('pointercancel', fin); cv.addEventListener('lostpointercapture', fin); }
-function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio, low ? 1.5 : alto ? 3 : 2)); renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 52 : 36; cam.updateProjectionMatrix(); if (alto) { post.rs = RS[nRS]; post.resize(); } } addEventListener('resize', resize); resize();
+function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio, 3)); renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 52 : 36; cam.updateProjectionMatrix(); post.rs = Math.min(1, 2.2 / devicePixelRatio); post.resize(); } addEventListener('resize', resize); resize();
 
 const mgr = new THREE.LoadingManager(); mgr.onProgress = (_, a, b) => { $('barra').style.width = a / b * 100 + '%'; };
 const TL = new THREE.TextureLoader(mgr), GL = new GLTFLoader(mgr), aniso = renderer.capabilities.getMaxAnisotropy();
@@ -70,16 +70,16 @@ Object.defineProperties(Animal.prototype, { other: { get() { return near(this, o
 async function init() {
   const [tx, g1, g2, g3, g4, g5] = await Promise.all([Promise.all(names.map(tex)), GL.loadAsync('rata.glb'), GL.loadAsync('raton.glb'), GL.loadAsync('hormiga.glb'), GL.loadAsync('huesos.glb'), GL.loadAsync('escolopendra.glb')]);
   T = Object.fromEntries(names.map((n, i) => [n, tx[i]])); const strand = strandVolume(); T.food.wrapS = T.food.wrapT = THREE.ClampToEdgeWrapping;
-  W = buildWorld(scene, renderer, T, low); makeFood = foodFactory(T);
+  W = buildWorld(scene, renderer, T); makeFood = foodFactory(T);
   Fis = crearFisica(W); const venas = veinTexture(); kits = { rata: { gltf: g1, tex: { pelt: T.ratfur, skin: T.skin, tail: T.tail, strand, venas } }, raton: { gltf: g2, tex: { pelt: T.mousefur, skin: T.skin, tail: T.tail, strand, venas } } };
   horm = crearHormigas({ scene, gltf: g3, W, Fis, foods, carne: () => vida.muertos.map(a => a.carne).filter(Boolean), list, remove, log: s => log(s), color: CRUMB, art, chillido: a => squeak(a, .7) });
   restos = crearRestos({ scene, gltf: g4, Fis });
   vida = crearVida({ peligros: () => [...esco.lista.filter(e => !e.muerta).map(e => e.pos), ...horm.lista.map(h => h.pos), ...list().filter(a => a.kind === 'rata').map(a => a.pos)], reloj: () => clock, restos, carrona, alIrse: a => { if (follow === a) setFollow(null); }, A, list, scene, go, pose, wait, face, interrupt, squeak, log: s => log(s), spawn, crecer, refrescar, store, freeSpot, crumb, foods, Fis, crias, adulto, nido, parientes, alMorir: () => { } });
   esco = crearEscolopendras({ scene, gltf: g5, W, Fis, list, horm, foods, vida, go, pose, wait, face, interrupt, squeak, log: s => log(s), crumb, freeSpot, reloj: () => clock });
   for (const f of Object.values(FUNDADORES)) spawn(f);
-  home(); detail(alto); restore(); buildUI(); $('carga').remove(); document.body.classList.add('lista'); renderer.setAnimationLoop(frame);
+  home(); restore(); buildUI(); $('carga').remove(); document.body.classList.add('lista'); renderer.setAnimationLoop(frame);
   for (const [id, x, z] of born ? [] : [['pienso', .3, .4], ['pipas', 2.0, 2.4]]) drop(FOODS.find(f => f.id === id), x, z, .4);
-  window.__sim = { esco, restos, ESCOLOPENDRA, vida, todos, horm, verHormiga, give, HORMIGAS, setFollow, get Fis() { return Fis; }, esferas, draw, post, detail, spawn, hijo, crecer, refrescar, list, FUNDADORES, solo(...ids) { for (const k in A) if (!ids.includes(k)) { scene.remove(A[k].group); delete A[k]; } }, fam: { cortejo, parto, amamantar, enNido }, A, W, foods, cam, orbit, drop, FOODS, renderer, scene, step, setClock: h => clock = h, setSpeed: v => speed = v, getClock: () => clock, set: (a, g) => { a.act = g; }, acts: { eat, drink, sleep, groom, wheel: runWheel, rear } };
+  window.__sim = { esco, restos, ESCOLOPENDRA, vida, todos, horm, verHormiga, give, HORMIGAS, setFollow, get Fis() { return Fis; }, esferas, draw, post, spawn, hijo, crecer, refrescar, list, FUNDADORES, solo(...ids) { for (const k in A) if (!ids.includes(k)) { scene.remove(A[k].group); delete A[k]; } }, fam: { cortejo, parto, amamantar, enNido }, A, W, foods, cam, orbit, drop, FOODS, renderer, scene, step, setClock: h => clock = h, setSpeed: v => speed = v, getClock: () => clock, set: (a, g) => { a.act = g; }, acts: { eat, drink, sleep, groom, wheel: runWheel, rear } };
 }
 
 // ---------- comida ----------
@@ -306,7 +306,7 @@ function live(a, h) {
 }
 
 // ---------- bucle ----------
-const sv = new THREE.Vector3(), tv = new THREE.Vector3(), clk = new THREE.Clock(); let acc = 0, frames = 0, tuned = 0, uiT = 0, saveT = 0;
+const sv = new THREE.Vector3(), tv = new THREE.Vector3(), clk = new THREE.Clock(); let uiT = 0, saveT = 0;
 const MOT = { 0: 0, 1: 1, 4: 1.7, 12: 3 };
 function step(real) {
   const mot = MOT[speed]; if (!mot || !(real > 0)) return; const h = real * speed / 60; clock = (clock + h) % 24; day = W.sky(clock); const total = real * mot, N = Math.ceil(total / .025), dt = total / N; scene.updateMatrixWorld(); cam.updateMatrixWorld(); sv.copy(W.sun.position).normalize().transformDirection(cam.matrixWorldInverse);
@@ -334,31 +334,16 @@ function frame() {
   if (desliza.id === null && desliza.v.lengthSq() > 1e-4) { traslada(desliza.v.x * real, desliza.v.z * real); desliza.v.multiplyScalar(Math.exp(-6 * real)); }
   if (lupa) { cam.position.z = Math.max(cam.position.z, -5.2); cam.position.x = clamp(cam.position.x, -8.1, 8.1); }
   orbit.target.set(clamp(orbit.target.x, -8.2, 8.2), clamp(orbit.target.y, orbit.minDistance < 1 ? -.02 : .1, 2), clamp(orbit.target.z, -5.4, 5.4)); orbit.update(); cam.position.y = Math.max(cam.position.y, lupa ? .06 : .12); draw();
-  acc += real; frames++; if (acc > 2.5) { const fps = frames / acc; acc = frames = 0; if (!document.hidden) afinar(fps); }
   if ((uiT += real) > .25) { uiT = 0; intenta(paint); } if ((saveT += real) > 5) { saveT = 0; store(); }
 }
 
-// La imagen sale siempre a la resolución nativa; lo que se ajusta es a cuánta se dibuja la escena antes de reconstruirla.
-// Cada bajada es una prueba: si no gana fluidez (p. ej. el móvil limita a 30 por ahorro de batería) se deshace.
-let prueba = null, piso = 0, buenos = 0, calma = 0;
-function afinar(fps) {
-  const pon = n => { nRS = n; if (alto) post.escala(RS[n]); };
-  if (prueba) { const q = prueba; prueba = null; if (q.sube) { if (fps < 52) { pon(q.n); piso = q.n; } return; } if (fps < q.fps * 1.12) { pon(q.n); if (fps >= 27) { calma = 24; return; } menos(); return; } }
-  if (calma > 0) { calma--; return; }
-  if (fps < 52) { buenos = 0; if (alto && nRS < RS.length - 1) { prueba = { n: nRS, fps }; pon(nRS + 1); } else if (fps < 27) menos(); }
-  else if (fps > 56 && alto && nRS > piso && ++buenos > 2) { buenos = 0; prueba = { n: nRS, sube: true }; pon(nRS - 1); }
-}
-function menos() { if (tuned++ > 6) return; if (alto && frac > .4) frac *= .65; else if (alto) detail(false); else { shells = Math.max(12, shells - 5); for (const a of Object.values(A)) a.setShells(shells); } }
-
-// Detalle alto: hebras + procesado de cámara. Ligero: capas de pelo y dibujo directo.
-function quality(a) { a.setStrands(alto ? (a.kind === 'rata' ? 210000 : 130000) : 0); a.setShells(alto ? 14 : a.kind === 'rata' ? shells : Math.round(shells * .8)); }
-function detail(on) { alto = on; for (const a of list()) { quality(a); crecer(a); } resize(); const b = $('detalle'); b.setAttribute('aria-pressed', on); }
+// hebras de pelo completas y procesado de cámara en todos los animales
+function quality(a) { a.setStrands(a.kind === 'rata' ? 210000 : 130000); a.setShells(14); }
 function draw() {
   // reparto de calidad: detalle completo para los que más se ven; los que quedan fuera del encuadre no se dibujan
   cam.updateMatrixWorld(); vis.setFromProjectionMatrix(pvm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const cola = todos().map(a => [a, cam.position.distanceTo(a.pos)]).sort((x, y) => x[1] / x[0].sw - y[1] / y[0].sw); let i = 0;
-  for (const [a, d] of cola) { bola.center.copy(a.pos).y += .4 * a.sw; bola.radius = 2.2 * a.sw; if (!(a.group.visible = vis.intersectsSphere(bola))) continue; const pr0 = i++ < 3 ? 1 : i < 7 ? .5 : i < 12 ? .3 : .16;  if (alto) a.setShells(pr0 < .2 ? 5 : pr0 < 1 || d / a.sw > 13 ? 8 : 14); a.U.uFot.value = (a.U.uFot.value + 1) % 32; a.U.uPix.value = 2 * Math.tan(cam.fov * Math.PI / 360) / (alto ? post.sy : renderer.domElement.height); a.lod(d, frac * pr0, a.U.uPix.value); }
-  esco.dibuja(cam); restos.dibuja(vida.muertos, performance.now() / 1000); const HV = horm.dibuja(cam, 2 * Math.tan(cam.fov * Math.PI / 360) / (alto ? post.sy : renderer.domElement.height));
-  if (!alto) return renderer.render(scene, cam);
+  for (const [a, d] of cola) { bola.center.copy(a.pos).y += .4 * a.sw; bola.radius = 2.2 * a.sw; if (!(a.group.visible = vis.intersectsSphere(bola))) continue; const pr0 = i++ < 8 ? 1 : i < 16 ? .6 : .35; a.setShells(pr0 < 1 || d / a.sw > 18 ? 8 : 14); a.U.uFot.value = (a.U.uFot.value + 1) % 32; a.U.uPix.value = 2 * Math.tan(cam.fov * Math.PI / 360) / post.sy; a.lod(d, pr0, a.U.uPix.value); }
+  esco.dibuja(cam); restos.dibuja(vida.muertos, performance.now() / 1000); const HV = horm.dibuja(cam, 2 * Math.tan(cam.fov * Math.PI / 360) / post.sy);
   // enfoque: el animal seguido o el más centrado, con el cuerpo entero (y sus vecinos próximos) dentro de la zona nítida
   cam.updateMatrixWorld(); sunV.copy(W.sun.position).normalize().transformDirection(cam.matrixWorldInverse); let suj = null, best = 1e9; const z = a => -tv.copy(a.pos).setY(a.pos.y + .4 * a.sw).applyMatrix4(cam.matrixWorldInverse).z;
   for (const a of todos()) { if (!a.group.visible) continue; const d = z(a), c = Math.hypot(tv.x, tv.y) / d + (follow === a ? -9 : 0) - .5 * a.sw / d; if (d > .2 && c < best) { best = c; suj = a; } }
@@ -390,7 +375,6 @@ function buildUI() {
   $('vere').addEventListener('click', () => { const L = esco.lista; verEsco(L[(L.indexOf(lupa) + 1) % L.length]); }); $('quitae').addEventListener('click', () => { const l = lupa; esco.vaciar(); if (l) setFollow(null); paint(); log('Ya no hay escolopendras en el terrario.'); store(); });
   $('verh').addEventListener('click', () => verHormiga(otraHormiga())); $('quitah').addEventListener('click', () => { const l = lupa; horm.vaciar(); if (l) setFollow(null); paint(); log('Las hormigas ya no están en el terrario.'); store(); });
   $('ritmo').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { speed = +b.dataset.v; showSpeed(); } }); $('sonido').addEventListener('click', e => { sound = !sound; e.currentTarget.setAttribute('aria-pressed', sound); if (sound) { audio(); list()[0] && squeak(list()[0], .6); } });
-  $('detalle').addEventListener('click', () => { frac = 1; tuned = 0; detail(!alto); try { localStorage.setItem(KEY + '-detalle', alto ? 'alto' : 'ligero'); } catch { } });
   for (const k of ['rata', 'raton']) $('f-' + k).querySelector('.seguir').addEventListener('click', () => { const a = A[sel0[k]]; setFollow(follow === a ? null : a); }); $('todo').addEventListener('click', () => setFollow(null)); showSpeed(); paint();
 }
 const verEsco = e => { if (!e) return; verHormiga(e); log(`Escolopendra de ${esco.cm(e)} cm: ${esco.estado(e)}.`); };
