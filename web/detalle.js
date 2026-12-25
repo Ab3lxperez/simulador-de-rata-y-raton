@@ -51,11 +51,11 @@ export function barro() { const n = 512, c = document.createElement('canvas'); c
 
 // virutas que las patas y los cuerpos apartan; queda la huella
 export function serrin(chips, piso) {
-  const n = chips.count, M = chips.instanceMatrix.array, CEL = .3, NX = 40, NZ = 27, celdas = Array.from({ length: NX * NZ }, () => []), id = (x, z) => Math.min(NZ - 1, Math.max(0, (z + 4) / CEL | 0)) * NX + Math.min(NX - 1, Math.max(0, (x + 6) / CEL | 0));
+  const n = chips.count, M = chips.instanceMatrix.array, CEL = .3, NX = 56, NZ = 38, celdas = Array.from({ length: NX * NZ }, () => []), id = (x, z) => Math.min(NZ - 1, Math.max(0, (z + 5.6) / CEL | 0)) * NX + Math.min(NX - 1, Math.max(0, (x + 8.4) / CEL | 0));
   chips.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < n; i++) celdas[id(M[i * 16 + 12], M[i * 16 + 14])].push(i);
   return function pisar(x, z, r, dx = 0, dz = 0) {
     let k = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const c = id(x + i * CEL, z + j * CEL), L = celdas[c]; for (let q = L.length - 1; q >= 0 && k < 24; q--) { const o = L[q] * 16, X = M[o + 12] - x, Z = M[o + 14] - z, d = Math.hypot(X, Z) || 1e-4; if (d > r) continue; const f = (r - d) * rnd(.4, .9);
-      M[o + 12] = Math.max(-5.93, Math.min(5.93, M[o + 12] + X / d * f + dx * r * .3)); M[o + 14] = Math.max(-3.93, Math.min(3.93, M[o + 14] + Z / d * f + dz * r * .3)); M[o + 13] = piso(M[o + 12], M[o + 14]) + rnd(.004, .012); for (const e of [1, 5, 9]) M[o + e] *= .75;      // se aplasta y se desplaza
+      M[o + 12] = Math.max(-8.33, Math.min(8.33, M[o + 12] + X / d * f + dx * r * .3)); M[o + 14] = Math.max(-5.53, Math.min(5.53, M[o + 14] + Z / d * f + dz * r * .3)); M[o + 13] = piso(M[o + 12], M[o + 14]) + rnd(.004, .012); for (const e of [1, 5, 9]) M[o + e] *= .75;      // se aplasta y se desplaza
       chips.instanceMatrix.addUpdateRange(o, 16); k++; const nc = id(M[o + 12], M[o + 14]); if (nc !== c) { celdas[nc].push(L[q]); L.splice(q, 1); } } }
     if (k) chips.instanceMatrix.needsUpdate = true;
   };

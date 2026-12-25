@@ -4,6 +4,10 @@ Simulador de vida en 3D de una rata y un ratón que conviven en un terrario. Se 
 
 ![Render en Blender](blender/render_blender.png)
 
+## Terrario
+
+Mide 16,8 × 11,2 unidades (una unidad son unos 11 cm). El tamaño es `HALF` y las piedras `PIEDRAS`, en `web/mundo.js`; al cambiarlo hay que ajustar también los topes de posición de `main.js`, `hormigas.js` y `escolopendra.js`.
+
 ## Cámara
 
 Botón izquierdo para girar, ruedita para acercar y **ruedita pulsada para desplazarse**: el punto del suelo agarrado se queda bajo el cursor. En pantallas táctiles, dos dedos. «Ver todo el terrario» vuelve a la vista general.

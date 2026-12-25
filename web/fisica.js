@@ -1,8 +1,9 @@
 // Contacto físico: cada animal es una cadena de esferas pegada a sus huesos; los objetos, su forma real como campo de distancia.
 import * as THREE from 'three';
+import { HALF, PIEDRAS } from './mundo.js';
 // hueso, desplazamiento en su sistema y radio (unidades de modelo, medidas sobre la malla)
 const CUERPO = [['hips', 0, -.06, -.27, .34], ['hips', 0, -.05, .10, .44], ['spine', 0, -.12, .05, .40], ['chest', 0, -.06, .05, .345], ['neck', 0, -.01, .0, .26], ['head', 0, -.04, .11, .205], ['head', 0, -.12, .30, .13]];
-const v = new THREE.Vector3(), n = new THREE.Vector3(), w1 = new THREE.Vector3(), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), PISO = (x, z) => { const e = Math.max(Math.abs(x) / 6, Math.abs(z) / 4); return -.03 + .025 * Math.sin(x * 2.3 + z) * Math.cos(z * 2.9 - x) + .22 * Math.pow(Math.max(0, e - .84) / .16, 2); };
+const v = new THREE.Vector3(), n = new THREE.Vector3(), w1 = new THREE.Vector3(), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), PISO = (x, z) => { const e = Math.max(Math.abs(x) / HALF.x, Math.abs(z) / HALF.z); return -.03 + .025 * Math.sin(x * 2.3 + z) * Math.cos(z * 2.9 - x) + .22 * Math.pow(Math.max(0, e - .84) / .16, 2); };
 
 // esferas del cuerpo en el sistema del animal (se refrescan tras cada pose)
 export function esferas(a, apr = a.apr || 1) {              // apr < 1: encogida para salir de un hueco
@@ -21,15 +22,15 @@ export function crearFisica(W) {
   W.pot.updateWorldMatrix(true, true); const pm = W.pot.children[0], inv = pm.matrixWorld.clone().invert(), dir = new THREE.Matrix3().setFromMatrix4(pm.matrixWorld), K = 1.34, wp = W.wheel.position, WR = W.wheelR;
   const Rint = u => u < .5 ? .36 + .16 * (u + .5) : .52 + .03 * (u - .5) / .22;
   const F = [
-    { id: 'tronco', x: 3.9, z: -2.45, R: 2.25, f(p) { const dx = p.x - 3.9, dy = p.y + .05, q = Math.hypot(dx, dy) || 1e-6, a = q - 1.46, dz = p.z + 2.45, b = Math.sign(dz) * Math.max(Math.abs(dz) - 1.38, 0), l = Math.hypot(a, b) || 1e-6; n.set(a * dx / q, a * dy / q, b).divideScalar(l); return l - .12; } },
-    { id: 'maceta', x: 4.65, z: 1.45, R: 1.25, f(p) { v.copy(p).applyMatrix4(inv); const q = Math.hypot(v.x, v.z) || 1e-6; G.d = 1e9; seg(q, v.y, .385, -.55, .54, .5, .035); seg(q, v.y, .595, .5, .595, .72, .05); seg(q, v.y, 0, -.55, .385, -.55, .05); n.set(G.x * v.x / q, G.y, G.x * v.z / q).applyMatrix3(dir).normalize(); return G.d * K; } },
+    { id: 'tronco', x: 5.8, z: -4.05, R: 2.25, f(p) { const dx = p.x - 5.8, dy = p.y + .05, q = Math.hypot(dx, dy) || 1e-6, a = q - 1.46, dz = p.z + 4.05, b = Math.sign(dz) * Math.max(Math.abs(dz) - 1.38, 0), l = Math.hypot(a, b) || 1e-6; n.set(a * dx / q, a * dy / q, b).divideScalar(l); return l - .12; } },
+    { id: 'maceta', x: 6.95, z: 2.65, R: 1.25, f(p) { v.copy(p).applyMatrix4(inv); const q = Math.hypot(v.x, v.z) || 1e-6; G.d = 1e9; seg(q, v.y, .385, -.55, .54, .5, .035); seg(q, v.y, .595, .5, .595, .72, .05); seg(q, v.y, 0, -.55, .385, -.55, .05); n.set(G.x * v.x / q, G.y, G.x * v.z / q).applyMatrix3(dir).normalize(); return G.d * K; } },
     { id: 'rueda', x: wp.x, z: wp.z, R: 1.35, f(p) { const dx = p.x - wp.x, dy = p.y - wp.y, dz = p.z - wp.z, q = Math.hypot(dx, dy) || 1e-6; G.d = 1e9; seg(q, dz, WR, -.42, WR, .42, .03); seg(q, dz, 0, -.42, WR, -.42, .03); n.set(G.x * dx / q, G.x * dy / q, G.y); let d = G.d; if (p.z < wp.z - .3) for (const s of [-1, 1]) { G.d = d; const g0 = G.d; seg(dx, dy, 0, 0, s * .86, -1.28, 0); if (G.d < g0 || true) { const k = clamp((dx * s * .86 - dy * 1.28) / (.86 * .86 + 1.28 * 1.28), 0, 1), x = dx - s * .86 * k, y = dy + 1.28 * k, z = dz + .56, l = Math.hypot(x, y, z) || 1e-6; if (l - .04 < d) { d = l - .04; n.set(x / l, y / l, z / l); } } } return d; } },
-    { id: 'agua', x: -4.1, z: 2.2, R: .8, f(p) { const dx = p.x + 4.1, dz = p.z - 2.2, q = Math.hypot(dx, dz) || 1e-6, a = q - .74, b = p.y - .31; if (a < 0 && b < 0) { if (a > b) { n.set(dx / q, 0, dz / q); return a; } n.set(0, 1, 0); return b; } const A = Math.max(a, 0), B = Math.max(b, 0), l = Math.hypot(A, B) || 1e-6; n.set(A * dx / q, B, A * dz / q).divideScalar(l); return l; } } ];
-  for (const [x, z, r] of [[.4, -3.1, .55], [1.15, -3.35, .32], [-1.0, -3.4, .24], [5.62, 1.4, .40], [5.7, .72, .27], [5.68, 2.05, .27]]) { const c = Math.cos(x), s = Math.sin(x), A = [r * 1.24, r * .64, r * 1.04]; F.push({ id: 'piedra', x, z, R: r * 1.3, f(p) { const X = p.x - x, Z = p.z - z, a = X * c - Z * s, b = p.y - r * .3, d = X * s + Z * c, k0 = Math.hypot(a / A[0], b / A[1], d / A[2]) || 1e-6, gx = a / A[0] ** 2, gy = b / A[1] ** 2, gz = d / A[2] ** 2, k1 = Math.hypot(gx, gy, gz) || 1e-6; n.set((gx * c + gz * s) / k1, gy / k1, (-gx * s + gz * c) / k1); return k0 * (k0 - 1) / k1; } }); }
+    { id: 'agua', x: -5.9, z: 3.2, R: .8, f(p) { const dx = p.x + 5.9, dz = p.z - 3.2, q = Math.hypot(dx, dz) || 1e-6, a = q - .74, b = p.y - .31; if (a < 0 && b < 0) { if (a > b) { n.set(dx / q, 0, dz / q); return a; } n.set(0, 1, 0); return b; } const A = Math.max(a, 0), B = Math.max(b, 0), l = Math.hypot(A, B) || 1e-6; n.set(A * dx / q, B, A * dz / q).divideScalar(l); return l; } } ];
+  for (const [x, z, r] of PIEDRAS) { const c = Math.cos(x), s = Math.sin(x), A = [r * 1.24, r * .64, r * 1.04]; F.push({ id: 'piedra', x, z, R: r * 1.3, f(p) { const X = p.x - x, Z = p.z - z, a = X * c - Z * s, b = p.y - r * .3, d = X * s + Z * c, k0 = Math.hypot(a / A[0], b / A[1], d / A[2]) || 1e-6, gx = a / A[0] ** 2, gy = b / A[1] ** 2, gz = d / A[2] ** 2, k1 = Math.hypot(gx, gy, gz) || 1e-6; n.set((gx * c + gz * s) / k1, gy / k1, (-gx * s + gz * c) / k1); return k0 * (k0 - 1) / k1; } }); }
   const R0 = W.rama; for (let i = 0; i < R0.length - 1; i++) { const a = R0[i], b = R0[i + 1], ab = b.clone().sub(a), L2 = ab.lengthSq(); if (Math.min(a.y, b.y) < 1.3) F.push({ id: 'rama', x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, R: Math.sqrt(L2) / 2 + .12, f(p) { n.copy(p).sub(a); const k = clamp(n.dot(ab) / L2, 0, 1); n.addScaledVector(ab, -k); const l = n.length() || 1e-6; n.divideScalar(l); return l - .12; } }); }
 
   const enPot = (x, z) => { v.set(x, .75, z).applyMatrix4(inv); return v.y > -.52 && v.y < .74 && Math.abs(v.z) < Rint(v.y); };
-  const zona = (x, z) => Math.abs(x - 3.9) < 1.40 && z < -1.05 ? 'tronco' : enPot(x, z) ? 'maceta' : Math.abs(x - wp.x) < 1 && Math.abs(z - wp.z) < .42 ? 'rueda' : '';
+  const zona = (x, z) => Math.abs(x - 5.8) < 1.40 && z < -2.65 ? 'tronco' : enPot(x, z) ? 'maceta' : Math.abs(x - wp.x) < 1 && Math.abs(z - wp.z) < .42 ? 'rueda' : '';
   // altura del suelo que pisa un animal: lecho, fondo curvo de la maceta o rodillo de la rueda
   function suelo(x, z, dentro) {
     if (dentro === 'maceta') { v.set(x, .75, z).applyMatrix4(inv); if (v.y > -.52 && v.y < .74) { const R = Rint(v.y), q = Math.min(Math.abs(v.z), R * .85); return Math.max(PISO(x, z), .75 - K * Math.sqrt(R * R - q * q) + .01); } }
@@ -53,7 +54,7 @@ export function crearFisica(W) {
       }
       for (const a of L) { if (a.treadmill || a.muerta) continue; let P = .003, E, nx, nz;
         for (const e of a.esf) {
-          let q = Math.abs(e.wx) + e.r - 5.97; if (q > P) { P = q; E = e; nx = -Math.sign(e.wx); nz = 0; } q = Math.abs(e.wz) + e.r - 3.97; if (q > P) { P = q; E = e; nx = 0; nz = -Math.sign(e.wz); }
+          let q = Math.abs(e.wx) + e.r - HALF.x + .03; if (q > P) { P = q; E = e; nx = -Math.sign(e.wx); nz = 0; } q = Math.abs(e.wz) + e.r - HALF.z + .03; if (q > P) { P = q; E = e; nx = 0; nz = -Math.sign(e.wz); }
           for (const o of F) { if (Math.hypot(e.wx - o.x, e.wz - o.z) > o.R + e.r) continue; p.set(e.wx, e.wy, e.wz); q = e.r * .97 - o.f(p); if (q <= P) continue; const h = Math.hypot(n.x, n.z); if (h < .35) continue; P = q; E = e; nx = n.x / h; nz = n.z / h; }
         }
         if (!E) continue; const ex = E.wx - a.pos.x, ez = E.wz - a.pos.z; mover(a, nx, nz, ex, ez, Math.min(P, (5 + Math.abs(a.speed)) * dt) / brazo(a, nx, nz, ex, ez), 1); mundo(a); a.toca = Math.max(a.toca, -(nx * Math.sin(a.yaw) + nz * Math.cos(a.yaw)));
