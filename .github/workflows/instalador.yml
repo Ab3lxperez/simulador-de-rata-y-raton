@@ -1,9 +1,11 @@
 # Fabrica el instalador de Windows, lo instala, prueba el programa instalado y lo deja en Releases.
-# Se lanza al subir una etiqueta vX.Y.Z (la misma versión que escritorio/package.json).
+# Se lanza al cambiar la versión de escritorio/package.json en main; si esa versión ya está publicada, no hace nada.
 name: Instalador de Windows
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths: ['escritorio/package.json', '.github/workflows/instalador.yml']
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
@@ -19,13 +21,24 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - name: La etiqueta coincide con la versión
-        run: if ("v$(node -p "require('./package.json').version")" -ne $env:GITHUB_REF_NAME) { throw 'La versión de package.json no coincide con la etiqueta' }
+      - name: Mira si esta versión ya está publicada
+        id: v
+        run: |
+          $v = "v$(node -p "require('./package.json').version")"
+          "version=$v" >> $env:GITHUB_OUTPUT
+          $hay = gh release list --json tagName --jq '.[].tagName'
+          if ($LASTEXITCODE) { throw 'No se han podido leer las versiones' }
+          "nueva=$(if (@($hay) -contains $v) { 'no' } else { 'si' })" >> $env:GITHUB_OUTPUT
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: npm ci
+        if: steps.v.outputs.nueva == 'si'
       - run: npm run instalador
+        if: steps.v.outputs.nueva == 'si'
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - name: Instala y prueba el programa instalado
+        if: steps.v.outputs.nueva == 'si'
         run: |
           Start-Process -Wait -FilePath "salida\Rata-y-Raton-Instalador.exe" -ArgumentList '/S'
           $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'Rata y Raton.exe' | Select-Object -First 1
@@ -38,11 +51,13 @@ jobs:
           Get-Content "$env:RATAS_PRUEBA.json"
           if (-not (Get-Content "$env:RATAS_PRUEBA.json" | ConvertFrom-Json).bien) { throw 'El programa instalado no pasa la prueba' }
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: always() && steps.v.outputs.nueva == 'si'
         with:
           name: prueba
           path: escritorio/salida/prueba.png*
       - name: Publica en Releases
-        run: gh release create $env:GITHUB_REF_NAME "salida\Rata-y-Raton-Instalador.exe" --title "Rata y Ratón $env:GITHUB_REF_NAME" --notes-file notas.md
+        if: steps.v.outputs.nueva == 'si'
+        run: gh release create $env:VERSION --target $env:GITHUB_SHA "salida\Rata-y-Raton-Instalador.exe" --title "Rata y Ratón $env:VERSION" --notes-file notas.md
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.v.outputs.version }}

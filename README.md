@@ -36,7 +36,7 @@ Se suelta de cría (6 cm), joven (17 cm) o adulta (31 cm). Crece mudando la piel
 
 **[Descargar el instalador](https://github.com/Ab3lxperez/simulador-de-rata-y-raton/releases/latest/download/Rata-y-Raton-Instalador.exe)**, abrirlo y listo: crea un acceso directo en el escritorio y funciona sin internet. No lleva firma de pago, así que Windows puede avisar; pulsa «Más información» y «Ejecutar de todas formas». F11 pone la pantalla completa.
 
-El programa está en `escritorio/` (Electron). Para sacar una versión nueva, sube el número en `escritorio/package.json` y en su `package-lock.json` (`npm version 1.0.1 --no-git-tag-version`) y empuja la etiqueta `v1.0.1`: GitHub fabrica el instalador, lo prueba y lo publica.
+El programa está en `escritorio/` (Electron). Para sacar una versión nueva, sube el número en `escritorio/package.json` y en su `package-lock.json` (`npm version 1.0.1 --no-git-tag-version`) y llévalo a `main`: GitHub fabrica el instalador, lo prueba y lo publica.
 
 ## Abrirlo en el navegador
 
