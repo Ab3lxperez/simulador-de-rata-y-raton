@@ -1,0 +1,97 @@
+// Terrario: luces, serrín, madera, bebedero, refugios, rueda y alimentos.
+import * as THREE from 'three';
+export const HALF = { x: 6, z: 4 };
+const M = (o) => new THREE.MeshStandardMaterial(o), rnd = (a, b) => a + Math.random() * (b - a);
+const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; return o; };
+
+export function buildWorld(scene, renderer, T, low) {
+  // luz ambiente por imagen: cajas de luz sencillas
+  const env = new THREE.Scene(); env.add(new THREE.Mesh(new THREE.SphereGeometry(20), new THREE.MeshBasicMaterial({ color: 0x4c4640, side: THREE.BackSide })));
+  const box = (c, k, x, y, z, w, h) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide })); o.position.set(x, y, z); o.lookAt(0, 0, 0); env.add(o); };
+  box(0xfff1dc, 9, 3, 9, 3, 9, 6); box(0xcfe2ff, 5, -10, 4, 4, 4, 7); box(0xffd9a8, 2.5, 9, 3, -4, 4, 6);
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(env, .03).texture;
+  const sun = new THREE.DirectionalLight(0xfff0d8, 3); sun.castShadow = true; sun.shadow.mapSize.setScalar(low ? 1024 : 2048); const sc = sun.shadow.camera; sc.left = -7.5; sc.right = 7.5; sc.top = 6.5; sc.bottom = -6.5; sc.near = 1; sc.far = 30; sun.shadow.bias = -.0004; sun.shadow.normalBias = .025; sun.shadow.radius = 5;
+  const hemi = new THREE.HemisphereLight(0xdfe9ff, 0x8a6a48, .5), lamp = new THREE.PointLight(0xffc890, 0, 14, 1.6); lamp.position.set(3.4, 3.6, .5); scene.add(sun, sun.target, hemi, lamp);
+
+  // suelo de serrín
+  const bed = T.bedding; bed.wrapS = bed.wrapT = THREE.RepeatWrapping; bed.repeat.set(3, 2);
+  const fg = new THREE.PlaneGeometry(HALF.x * 2, HALF.z * 2, 90, 60).rotateX(-Math.PI / 2), fp = fg.attributes.position;
+  for (let i = 0; i < fp.count; i++) { const x = fp.getX(i), z = fp.getZ(i), e = Math.max(Math.abs(x) / HALF.x, Math.abs(z) / HALF.z); fp.setY(i, -.03 + .025 * Math.sin(x * 2.3 + z) * Math.cos(z * 2.9 - x) + .22 * Math.pow(Math.max(0, e - .84) / .16, 2)); } fg.computeVertexNormals();
+  const floor = mesh(fg, M({ map: bed, bumpMap: bed, bumpScale: 5, roughness: .95, color: 0xcfc0ae })); floor.castShadow = false; scene.add(floor);
+  // virutas: tiras curvadas instanciadas
+  const cg = new THREE.PlaneGeometry(.17, .05, 8, 1); { const p = cg.attributes.position; for (let i = 0; i < p.count; i++) { const a = p.getX(i) * 17; p.setXYZ(i, Math.sin(a) * .055, (1 - Math.cos(a)) * .042, p.getY(i) * (1 - Math.abs(p.getX(i)) * 5) + p.getX(i) * .25); } const q = cg.attributes.normal; for (let i = 0; i < q.count; i++) q.setXYZ(i, -p.getX(i) * 5, 1, 0).needsUpdate = true; }
+  const nC = low ? 1800 : 5200, chipM = M({ map: bed, roughness: .85, side: THREE.DoubleSide }), chips = new THREE.InstancedMesh(cg, chipM, nC), d = new THREE.Object3D(), col = new THREE.Color();
+  for (let i = 0; i < nC; i++) { let x = rnd(-1, 1), z = rnd(-1, 1); if (i % 2) { const k = Math.pow(Math.random(), .25); Math.random() < .5 ? x = Math.sign(x) * k : z = Math.sign(z) * k; } const e = Math.max(Math.abs(x), Math.abs(z));
+    d.position.set(x * (HALF.x - .06), -.015 + .2 * Math.pow(Math.max(0, e - .84) / .16, 2), z * (HALF.z - .06)); d.rotation.set(rnd(-.35, .35), rnd(0, 6.28), rnd(-.35, .35)); d.scale.setScalar(rnd(.45, 1.15)); d.updateMatrix(); chips.setMatrixAt(i, d.matrix); chips.setColorAt(i, col.setHSL(rnd(.085, .105), rnd(.35, .5), rnd(.66, .84))); }
+  chipM.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); };
+  chips.receiveShadow = true; chips.castShadow = !low; scene.add(chips);
+
+  // paredes de tablas (solo se ven desde dentro)
+  const wood = (rx, ry) => { const t = T.wood.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.needsUpdate = true; return M({ map: t, bumpMap: t, bumpScale: 4, roughness: .85 }); };
+  const H = 3.4, wall = (w, x, z, ry) => { const o = mesh(new THREE.PlaneGeometry(w, H), wood(w / 5, H / 5), x, H / 2 - .1, z); o.rotation.y = ry; o.castShadow = false; scene.add(o); };
+  wall(12, 0, -HALF.z, 0); wall(8, -HALF.x, 0, Math.PI / 2); wall(8, HALF.x, 0, -Math.PI / 2); wall(12, 0, HALF.z, Math.PI);
+  const rim = wood(.12, 3); for (const [w, h, x, z] of [[12.4, .3, 0, -4.1], [12.4, .3, 0, 4.1]]) { const o = mesh(new THREE.BoxGeometry(w, .16, h), rim, x, z > 0 ? -.02 : H - .08, z); scene.add(o); }
+  const obstacles = [];
+
+  // bebedero de cerámica
+  const bowl = new THREE.Group(); bowl.position.set(-4.1, 0, 2.2); const pr = [[0, .02], [.62, .02], [.72, .08], [.74, .3], [.70, .345], [.65, .33], [.62, .12], [0, .10]].map(p => new THREE.Vector2(...p));
+  bowl.add(mesh(new THREE.LatheGeometry(pr, 48), new THREE.MeshPhysicalMaterial({ color: 0x2f5d78, roughness: .25, clearcoat: 1, clearcoatRoughness: .15 })));
+  const water = mesh(new THREE.CircleGeometry(.645, 48).rotateX(-Math.PI / 2), new THREE.MeshPhysicalMaterial({ color: 0x9cc4d0, roughness: .03, transparent: true, opacity: .55, envMapIntensity: 1.5 }), 0, .27, 0); water.castShadow = false; bowl.add(water); scene.add(bowl); obstacles.push({ x: -4.1, z: 2.2, r: .78, id: 'agua' });
+
+  // refugio de la rata: medio tronco abierto hacia el frente
+  const bark = wood(1.4, .8), log = new THREE.Group(); log.position.set(3.9, 0, -2.35);
+  const arc = (R, m, side) => { const o = mesh(new THREE.CylinderGeometry(R, R, 2.6, 40, 1, true, 0, Math.PI), m.clone()); o.material.side = side; o.rotation.set(Math.PI / 2, 0, 0); o.rotation.order = 'YXZ'; o.rotation.set(Math.PI / 2, 0, 0); return o; };
+  const shell = new THREE.Shape(); shell.absarc(0, 0, 1.42, 0, Math.PI); shell.absarc(0, 0, 1.24, Math.PI, 0, true); const sg = new THREE.ExtrudeGeometry(shell, { depth: 2.7, bevelEnabled: true, bevelSize: .03, bevelThickness: .03, curveSegments: 40 }).translate(0, -.05, -1.45);
+  { const p = sg.attributes.position, u = sg.attributes.uv; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getY(i), p.getX(i)); u.setXY(i, a * .9, p.getZ(i) * .4); const k = 1 + .025 * Math.sin(a * 17) + .015 * Math.sin(a * 31 + p.getZ(i)); if (Math.hypot(p.getX(i), p.getY(i)) > 1.35) p.setXY(i, p.getX(i) * k, p.getY(i) * k); } sg.computeVertexNormals(); }
+  const lm = wood(1, 1); lm.color.set(0xb98d63); lm.bumpScale = 1.5; log.add(mesh(sg, lm)); scene.add(log);
+  obstacles.push({ x: 2.6, z: -2.4, r: .3, h: 1.35 }, { x: 5.2, z: -2.4, r: .3, h: 1.35 }, { x: 3.9, z: -4, r: 1.2 });
+
+  // refugio del ratón: maceta de barro tumbada
+  const pot = new THREE.Group(); pot.position.set(4.65, .75, 1.45); pot.scale.setScalar(1.34); const pp = [[.40, -.6], [.56, .5], [.64, .5], [.64, .72], [.55, .72], [.52, .5], [.36, -.5], [0, -.5], [0, -.6], [.40, -.6]].map(p => new THREE.Vector2(...p));
+  const pm = mesh(new THREE.LatheGeometry(pp, 40), M({ color: 0xb0603a, roughness: .9, bumpMap: T.skin, bumpScale: 1, side: THREE.DoubleSide })); pm.rotation.z = Math.PI / 2; pot.add(pm); pot.rotation.y = .7; scene.add(pot); obstacles.push({ x: 4.75, z: 1.35, r: .95, id: 'maceta' });
+
+  // rueda
+  const wheel = new THREE.Group(), WR = 1.12; wheel.position.set(-3.6, WR + .16, -2.7); const metal = M({ color: 0x9aa0a4, metalness: .9, roughness: .3 }), spin = new THREE.Group();
+  for (const z of [-.42, .42]) spin.add(mesh(new THREE.TorusGeometry(WR, .025, 10, 72), metal, 0, 0, z));
+  const rg = new THREE.CylinderGeometry(.013, .013, .84, 6).rotateX(Math.PI / 2), rungs = new THREE.InstancedMesh(rg, metal, 72); for (let i = 0; i < 72; i++) { const a = i / 72 * 6.2832; d.position.set(Math.cos(a) * WR, Math.sin(a) * WR, 0); d.rotation.set(0, 0, 0); d.scale.setScalar(1); d.updateMatrix(); rungs.setMatrixAt(i, d.matrix); } rungs.castShadow = true; spin.add(rungs);
+  for (let i = 0; i < 3; i++) { const o = mesh(new THREE.CylinderGeometry(.02, .02, WR * 2, 8), metal, 0, 0, -.42); o.rotation.z = i * Math.PI / 3; spin.add(o); } wheel.add(spin);
+  for (const x of [-1, 1]) { const o = mesh(new THREE.CylinderGeometry(.035, .035, 1.55, 8), metal, x * .42, -.62, -.56); o.rotation.z = x * .58; wheel.add(o); } const ax = mesh(new THREE.CylinderGeometry(.05, .05, .2, 12), metal, 0, 0, -.5); ax.rotation.x = Math.PI / 2; wheel.add(ax); scene.add(wheel); obstacles.push({ x: -3.6, z: -2.85, r: 1.05, id: 'rueda' });
+
+  // piedras y rama
+  const stone = (x, z, r, c) => { const g = new THREE.SphereGeometry(r, 40, 28), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const X = p.getX(i) / r, Y = p.getY(i) / r, Z = p.getZ(i) / r, k = 1 + .10 * Math.sin(X * 3 + z) * Math.cos(Z * 4 + x) + .03 * Math.sin(Y * 9 + X * 7); p.setXYZ(i, p.getX(i) * k * 1.2, p.getY(i) * k * .62, p.getZ(i) * k); } g.computeVertexNormals(); const o = mesh(g, M({ color: c, roughness: .9, bumpMap: T.skin, bumpScale: 4 }), x, r * .3, z); o.rotation.y = x; scene.add(o); obstacles.push({ x, z, r: r * 1.05 }); };
+  stone(.4, -3.1, .55, 0x77736c); stone(1.15, -3.35, .32, 0x8a7f70); stone(-1.0, -3.4, .24, 0x67655f);
+  const curve = new THREE.CatmullRomCurve3([[-1.9, .1, -3.6], [-1.2, .5, -3.75], [-.2, .85, -3.7], [1.0, 1.5, -3.8], [2.0, 2.3, -3.75]].map(p => new THREE.Vector3(...p))); const br = wood(1, 6); br.color.set(0x9a7a5c); scene.add(mesh(new THREE.TubeGeometry(curve, 60, .11, 12), br));
+
+  return { sun, hemi, lamp, floor, obstacles, water, wheel, spin, wheelR: WR, bowl: { x: -4.1, z: 2.2 },
+    homes: { rata: { x: 3.9, z: -2.45, yaw: .3, door: { x: 3.9, z: -.3 } }, raton: { x: 4.36, z: 1.69, y: .13, yaw: -.87, door: { x: 3.45, z: 2.45 } } },
+    sky(h) { // hora 0-24
+      const day = THREE.MathUtils.smoothstep(Math.sin((h - 6) / 24 * 6.2832), -.18, .35), gold = Math.max(0, 1 - Math.abs(Math.sin((h - 6) / 24 * 6.2832)) * 3) * day, a = (h - 6) / 12 * Math.PI, k = day > .25 ? .35 + .65 * Math.cos(a) : .5;
+      sun.position.set(-7 * k + 1, 9, 4.2); sun.color.setRGB(1, .93 - .28 * gold, .82 - .5 * gold).lerp(new THREE.Color(.45, .6, 1), 1 - day); sun.intensity = .7 + 2.9 * day; hemi.intensity = .10 + .12 * day; lamp.intensity = 13 * (1 - day); scene.environmentIntensity = .15 + .42 * day;
+      scene.background.setRGB(.022, .017, .018).lerp(new THREE.Color(.21, .145, .09), day); return day; } };
+}
+
+// ---------- alimentos ----------
+export const FOODS = [
+  { id: 'queso', name: 'Queso', kcal: 26, water: 3, size: .20, n: 1, fat: 1.7, mood: 9, health: -1, note: 'Les encanta, pero engorda.', like: { rata: 1.15, raton: 1.1 } },
+  { id: 'manzana', name: 'Manzana', kcal: 13, water: 22, size: .24, n: 1, fat: .4, mood: 6, health: 3, note: 'Refresca y aporta vitaminas.', like: { rata: 1.05, raton: .9 } },
+  { id: 'nuez', name: 'Nuez', kcal: 24, water: 0, size: .17, n: 1, fat: 1.4, mood: 8, health: 2, note: 'Muy energética.', like: { rata: 1.2, raton: 1 } },
+  { id: 'pipas', name: 'Pipas', kcal: 5, water: 0, size: .068, n: 5, fat: 1.2, mood: 3, health: 1, note: 'El bocado perfecto para el ratón.', like: { rata: .95, raton: 1.3 } },
+  { id: 'pienso', name: 'Pienso', kcal: 12, water: 0, size: .12, n: 3, fat: .7, mood: 1, health: 4, note: 'Lo más equilibrado.', like: { rata: .85, raton: .85 } },
+  { id: 'arandanos', name: 'Arándanos', kcal: 4, water: 9, size: .085, n: 4, fat: .2, mood: 4, health: 3, note: 'Dulces y con antioxidantes.', like: { rata: 1.05, raton: 1.05 } }];
+export function foodFactory(T) {
+  const at = (x, y) => { const t = T.food.clone(); t.repeat.set(.46, .46); t.offset.set(x * .5 + .02, y * .5 + .02); t.needsUpdate = true; return t; };
+  const tC = at(0, 1), tA = at(1, 1), tF = at(0, 0), tN = at(1, 0), cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d');
+  x.fillStyle = '#23211f'; x.fillRect(0, 0, 128, 128); for (let i = 0; i < 128; i += 12) { x.fillStyle = `rgba(226,218,200,${.55 + .4 * Math.random()})`; x.fillRect(i, 0, 2 + Math.random() * 4, 128); } const tS = new THREE.CanvasTexture(cv); tS.colorSpace = THREE.SRGBColorSpace;
+  const deform = (g, f) => { const p = g.attributes.position, v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); f(v); p.setXYZ(i, v.x, v.y, v.z); } g.computeVertexNormals(); return g; };
+  const cheese = () => { const s = new THREE.Shape(); s.moveTo(-1, -.75); s.lineTo(1.15, 0); s.lineTo(-1, .75); s.quadraticCurveTo(-1.25, 0, -1, -.75); const g = new THREE.ExtrudeGeometry(s, { depth: 1, bevelEnabled: true, bevelSize: .06, bevelThickness: .06, bevelSegments: 3 }).rotateX(-Math.PI / 2).translate(0, -.5, 0), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * .42 + .5, u.getY(i) * .42 + .5); return g; };
+  const apple = () => { const g = new THREE.SphereGeometry(1, 32, 24, 0, Math.PI * .5); return deform(g, v => { const r = Math.hypot(v.x, v.z); v.y = v.y * .92 - .28 * Math.exp(-r * r * 9) * Math.sign(v.y); v.x -= .4; v.z -= .4; }); };
+  const flesh = () => { const h = new THREE.CircleGeometry(1, 40, -Math.PI / 2, Math.PI), p = h.attributes.position; for (let i = 0; i < p.count; i++) { const r = p.getX(i); p.setY(i, p.getY(i) * .92 - .28 * Math.exp(-r * r * 9) * Math.sign(p.getY(i))); } return h; };
+  const mk = { queso: () => { const g = new THREE.Group(); g.add(mesh(cheese(), new THREE.MeshPhysicalMaterial({ map: tC, bumpMap: tC, bumpScale: 3, roughness: .45, sheen: .3 }))); return g; },
+    manzana: () => { const g = new THREE.Group(), fm = M({ map: tF, roughness: .5, side: THREE.DoubleSide }); g.add(mesh(apple(), new THREE.MeshPhysicalMaterial({ map: tA, roughness: .3, clearcoat: .5, side: THREE.DoubleSide }))); // gajo: dos caras cortadas
+      const a = mesh(flesh(), fm, -.4, 0, -.4); a.rotation.y = Math.PI; const b = mesh(flesh(), fm, -.4, 0, -.4); b.rotation.y = -Math.PI / 2; g.add(a, b); return g; },
+    nuez: () => { const g = new THREE.Group(); g.add(mesh(deform(new THREE.SphereGeometry(1, 48, 32), v => { const a = Math.atan2(v.z, v.x), k = 1 + .10 * Math.sin(a * 7 + v.y * 6) * Math.cos(v.y * 8 + a * 3) + .05 * Math.sin(a * 15 - v.y * 11) - .22 * Math.exp(-(v.x * v.x) * 60) * (v.y > -.2); v.multiplyScalar(k); v.z *= .7; }), M({ map: tN, color: 0xf2dcc0, bumpMap: tN, bumpScale: 5, roughness: .7 }))); return g; },
+    pipas: () => { const g = new THREE.Group(); g.add(mesh(deform(new THREE.SphereGeometry(1, 20, 14), v => { const k = 1 - .42 * Math.max(0, v.y) ** 1.5; v.x *= .55 * k; v.z *= .30 * k; v.y *= 1.15; }), M({ map: tS, roughness: .55 }))); g.children[0].rotation.z = Math.PI / 2; return g; },
+    pienso: () => { const g = new THREE.Group(); g.add(mesh(deform(new THREE.CapsuleGeometry(.52, 1.0, 6, 16), v => v.multiplyScalar(1 + .05 * Math.sin(v.y * 13 + v.x * 7) * Math.cos(v.z * 11))), M({ map: T.bedding, color: 0x94795c, bumpMap: tN, bumpScale: 5, roughness: .95 }))); g.children[0].rotation.z = Math.PI / 2; return g; },
+    arandanos: () => { const g = new THREE.Group(); g.add(mesh(deform(new THREE.SphereGeometry(1, 28, 20), v => { const r = Math.hypot(v.x, v.z); if (v.y > 0) v.y += .10 * Math.exp(-Math.pow((r - .34) / .08, 2)) * (1 + .5 * Math.sin(Math.atan2(v.z, v.x) * 5)) - .16 * Math.exp(-r * r * 16); v.y *= .88; }), M({ color: 0x39456f, roughness: .55, bumpMap: T.skin, bumpScale: .6 }))); return g; } };
+  return def => { const g = mk[def.id](); g.scale.setScalar(def.size); return g; };
+}
