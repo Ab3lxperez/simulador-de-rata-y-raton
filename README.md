@@ -18,7 +18,7 @@ Hay una pareja de ratas (Lola y Bruno) y otra de ratones (Nina y Milo). Si está
 
 - **Sobrepoblación y peleas.** A partir de seis por especie sube el agobio: hay más peleas, heridas y menos crías. Llegan forasteros a disputar el sitio.
 - **Peso.** Sobrealimentados engordan hasta la obesidad, que los frena y les quita salud; sin comida adelgazan hasta los huesos.
-- **Muerte.** Mueren de vejez, hambre, heridas, picaduras o veneno. Si se extingue una especie se puede traer otra pareja. Todo está en `web/vida.js`.
+- **Muerte.** Mueren de vejez, hambre, heridas, picaduras o veneno. Los nombres y avisos de los muertos desaparecen de la ficha. Si se extingue una especie se puede añadir una parejita joven, que crece y cría. Todo está en `web/vida.js`.
 
 ## Descomposición
 

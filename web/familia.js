@@ -7,6 +7,9 @@ export const FUNDADORES = {
   rata2: { id: 'rata2', kind: 'rata', name: 'Bruno', sex: 'm', bio: 1, genes: { a: 'Aa', c: 'Cc', tono: .80, calor: .25 }, x: -2.6, z: -.6, yaw: 2.2, edad: 160 },
   raton2: { id: 'raton2', kind: 'raton', name: 'Nina', sex: 'h', bio: 1, genes: { a: 'Aa', c: 'Cc', tono: 1.12, calor: .75 }, x: 2.9, z: .2, yaw: 2.6, edad: 85 } };
 const NOMBRES = { h: ['Kira', 'Luna', 'Trufa', 'Canela', 'Mora', 'Perla', 'Olivia', 'Frida', 'Noa', 'Greta', 'Duna', 'Miga', 'Alba', 'Sira', 'Gala', 'Vera', 'Uva', 'Lía'], m: ['Rufo', 'Tizón', 'Leo', 'Pipo', 'Coco', 'Nilo', 'Gus', 'Chispa', 'Rocco', 'Simón', 'Oreo', 'Bimbo', 'Ciro', 'Hugo', 'Yako', 'Zeus', 'Otto', 'Ron'] };
+// nombres propios que aparecen en un texto
+const TODOS = new Set([...NOMBRES.h, ...NOMBRES.m, ...Object.values(FUNDADORES).map(f => f.name)]);
+export const nombrados = s => (s.match(/\p{Lu}\p{Ll}+( \d)?/gu) || []).filter(n => TODOS.has(n.replace(/ \d$/, '')));
 export const nombre = (sex, u) => { const L = NOMBRES[sex].filter(n => !u.includes(n)); return L.length ? pick(L) : pick(NOMBRES[sex]) + ' ' + (2 + Math.random() * 8 | 0); };
 const pick = s => s[Math.random() * s.length | 0], mix = (a, b, r) => (a + b) / 2 + (Math.random() - .5) * r;
 export function hijo(madre, padre, usados) {
