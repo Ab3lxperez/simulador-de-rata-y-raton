@@ -4,30 +4,32 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Animal, wrap } from './animal.js';
 import { strandVolume } from './pelaje.js';
+import { Camara } from './camara.js';
 import { buildWorld, foodFactory, FOODS, HALF } from './mundo.js';
 
 const $ = id => document.getElementById(id), clamp = THREE.MathUtils.clamp, rnd = (a, b) => a + Math.random() * (b - a), dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const low = matchMedia('(pointer:coarse)').matches || innerWidth < 700, KEY = 'roedores-v1';
 
 const SP = {
-  rata: { scale: 1, fur: .085, tail_r: .082, tailRep: 9, walk: 1.5, run: 4.6, reach: .98, g: 320, eat: 1, r: .55, snout: 1, look: { belly: 0xa79c8c, freq: 6.2, gain: 1.25, tail: 0xf0c9bd, ear: 0xf3cdbd, whisk: 0xd8d2c8 } },
-  raton: { scale: .45, fur: .080, tail_r: .050, tailRep: 12, walk: 1.0, run: 3.7, reach: .46, g: 21, eat: .30, r: .27, snout: .95, look: { belly: 0xb5a58c, freq: 11, gain: 1.12, tail: 0xf3cfc2, ear: 0xf0c8b4, whisk: 0x8d857a } } };
+  rata: { scale: 1, fur: .085, tail_r: .082, tailRep: 9, walk: 1.5, run: 4.6, reach: .98, g: 320, eat: 1, r: .55, snout: 1, look: { belly: 0xa79c8c, freq: 6.2, gain: 1.25, tail: 0xf0c9bd, ear: 0xf3cdbd, lid: 0x4d3c2e, whisk: 0xd8d2c8 } },
+  raton: { scale: .45, fur: .080, tail_r: .050, tailRep: 12, walk: 1.0, run: 3.7, reach: .46, g: 21, eat: .30, r: .27, snout: .95, look: { belly: 0xb5a58c, freq: 11, gain: 1.12, tail: 0xf3cfc2, ear: 0xf0c8b4, lid: 0x5c4937, whisk: 0x8d857a } } };
 const LABEL = { rata: 'La rata', raton: 'El ratón' };
 
 // ---------- escena ----------
 const renderer = new THREE.WebGLRenderer({ canvas: $('vista'), antialias: true, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const post = new Camara(renderer), sunV = new THREE.Vector3(), eyeV = new THREE.Vector3(), eyeW = new THREE.Vector3(); let alto = !low, frac = 1; try { const q = localStorage.getItem(KEY + '-detalle'); if (q) alto = q === 'alto'; } catch { }
 let pr = Math.min(devicePixelRatio, low ? 1.6 : 2), shells = low ? 18 : 30;
 const scene = new THREE.Scene(); scene.background = new THREE.Color();
 const cam = new THREE.PerspectiveCamera(36, 1, .08, 60); cam.position.set(1.2, 4.3, 10.4);
 const orbit = new OrbitControls(cam, renderer.domElement); Object.assign(orbit, { enableDamping: !matchMedia('(prefers-reduced-motion:reduce)').matches, dampingFactor: .07, minDistance: 1.2, maxDistance: 15, minPolarAngle: .15, maxPolarAngle: 1.5, enablePan: true }); orbit.target.set(0, .5, 0);
-function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(pr); renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 52 : 36; cam.updateProjectionMatrix(); } addEventListener('resize', resize); resize();
+function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(pr); renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 52 : 36; cam.updateProjectionMatrix(); if (alto) post.resize(); } addEventListener('resize', resize); resize();
 
 const mgr = new THREE.LoadingManager(); mgr.onProgress = (_, a, b) => { $('barra').style.width = a / b * 100 + '%'; };
 const TL = new THREE.TextureLoader(mgr), GL = new GLTFLoader(mgr), aniso = renderer.capabilities.getMaxAnisotropy();
 const tex = async n => { const t = await TL.loadAsync(`tex/${n}.jpg`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; return t; };
 const names = ['ratfur', 'mousefur', 'skin', 'tail', 'bedding', 'wood', 'food'];
-let T, W, makeFood, A = {}, foods = [], crumbs = [], sel = null, follow = null, sound = false, speed = 1, clock = 19.5, day = 1, born = 0;
+let T, W, makeFood, A = {}, foods = [], crumbs = [], sel = null, follow = null, sound = false, speed = 1, clock = 10, day = 1, born = 0;
 
 async function init() {
   const [tx, g1, g2] = await Promise.all([Promise.all(names.map(tex)), GL.loadAsync('rata.glb'), GL.loadAsync('raton.glb')]);
@@ -35,12 +37,12 @@ async function init() {
   W = buildWorld(scene, renderer, T, low); makeFood = foodFactory(T);
   for (const [k, g] of [['rata', g1], ['raton', g2]]) {
     const S = SP[k], a = new Animal(g, S, S.look, { pelt: k === 'rata' ? T.ratfur : T.mousefur, skin: T.skin, tail: T.tail, strand });
-    a.kind = k; a.bounds = { x: HALF.x - .1, z: HALF.z - .1 }; a.setShells(k === 'rata' ? shells : Math.round(shells * .8)); a.n = { comida: 62, agua: 70, energia: 82, higiene: 75, animo: 65, salud: 100 }; a.w = S.g; a.age = k === 'rata' ? 140 : 90; a.trust = 20; a.state = 'Mirando alrededor'; a.stress = 0; a.free = false;
+    a.kind = k; a.bounds = { x: HALF.x - .1, z: HALF.z - .1 };  a.n = { comida: 62, agua: 70, energia: 82, higiene: 75, animo: 65, salud: 100 }; a.w = S.g; a.age = k === 'rata' ? 140 : 90; a.trust = 20; a.state = 'Mirando alrededor'; a.stress = 0; a.free = false;
     scene.add(a.group); A[k] = a; }
   A.rata.other = A.raton; A.raton.other = A.rata; A.rata.place(-1.0, .3, .9); A.raton.place(1.7, 1.5, -.7);
-  home(); restore(); buildUI(); $('carga').remove(); document.body.classList.add('lista'); renderer.setAnimationLoop(frame);
+  home(); detail(alto); restore(); buildUI(); $('carga').remove(); document.body.classList.add('lista'); renderer.setAnimationLoop(frame);
   for (const [id, x, z] of born ? [] : [['pienso', .3, .4], ['pipas', 2.0, 2.4]]) drop(FOODS.find(f => f.id === id), x, z, .4);
-  window.__sim = { A, W, foods, cam, orbit, drop, FOODS, renderer, scene, step, setClock: h => clock = h, setSpeed: v => speed = v, getClock: () => clock, set: (a, g) => { a.act = g; }, acts: { eat, drink, sleep, groom, wheel: runWheel, rear } };
+  window.__sim = { draw, detail, A, W, foods, cam, orbit, drop, FOODS, renderer, scene, step, setClock: h => clock = h, setSpeed: v => speed = v, getClock: () => clock, set: (a, g) => { a.act = g; }, acts: { eat, drink, sleep, groom, wheel: runWheel, rear } };
 }
 
 // ---------- comida ----------
@@ -181,9 +183,19 @@ function step(real) {
 function frame() {
   const real = Math.min(clk.getDelta(), .08); step(real);
   if (follow) { tv.copy(follow.pos).setY(follow.pos.y + .42 * follow.s).sub(orbit.target).multiplyScalar(1 - Math.exp(-4 * real)); orbit.target.add(tv); cam.position.add(tv); }
-  orbit.target.set(clamp(orbit.target.x, -5, 5), clamp(orbit.target.y, .1, 2), clamp(orbit.target.z, -3.5, 3.5)); orbit.update(); cam.position.y = Math.max(cam.position.y, .12); renderer.render(scene, cam);
-  acc += real; frames++; if (acc > 2.5) { const fps = frames / acc; acc = frames = 0; if (fps < 38 && tuned < 5 && !document.hidden) { tuned++; if (pr > 1.05) { pr = Math.max(1, pr * .8); resize(); } else { shells = Math.max(12, shells - 5); for (const a of Object.values(A)) a.setShells(shells); } } }
+  orbit.target.set(clamp(orbit.target.x, -5, 5), clamp(orbit.target.y, .1, 2), clamp(orbit.target.z, -3.5, 3.5)); orbit.update(); cam.position.y = Math.max(cam.position.y, .12); draw();
+  acc += real; frames++; if (acc > 2.5) { const fps = frames / acc; acc = frames = 0; if (fps < 38 && tuned < 7 && !document.hidden) { tuned++; if (pr > 1.05) { pr = Math.max(1, pr * .75); resize(); } else if (alto && frac > .5) frac *= .6; else if (alto) detail(false); else { shells = Math.max(12, shells - 5); for (const a of Object.values(A)) a.setShells(shells); } } }
   if ((uiT += real) > .25) { uiT = 0; paint(); } if ((saveT += real) > 5) { saveT = 0; store(); }
+}
+
+// Detalle alto: hebras + procesado de cámara. Ligero: capas de pelo y dibujo directo.
+function detail(on) { alto = on; for (const a of Object.values(A)) { a.setStrands(on ? (a.kind === 'rata' ? 120000 : 80000) : 0); a.setShells(on ? 14 : a.kind === 'rata' ? shells : Math.round(shells * .8)); } if (on) post.resize(); const b = $('detalle'); b.setAttribute('aria-pressed', on); }
+function draw() {
+  for (const a of Object.values(A)) { a.lod(cam.position.distanceTo(a.pos), frac); a.U.uPix.value = 2 * Math.tan(cam.fov * Math.PI / 360) / (innerHeight * pr); }
+  if (!alto) return renderer.render(scene, cam);
+  cam.updateMatrixWorld(); tv.copy(orbit.target); let best = 1e9;                       // enfoca el ojo más cercano si hay un animal en el encuadre
+  for (const a of Object.values(A)) for (const x of [1, -1]) { const e = a.toWorld(eyeV.set(x * .128, .055, .14).multiplyScalar(a.s).applyQuaternion(a.head.q).add(a.head.g), eyeW), d = e.distanceTo(cam.position); if ((follow === a || (!follow && e.distanceTo(orbit.target) < 1.3 * a.s)) && d < best) { best = d; tv.copy(e); } } sunV.copy(W.sun.position).normalize().transformDirection(cam.matrixWorldInverse);
+  tv.applyMatrix4(cam.matrixWorldInverse); post.render(scene, cam, Math.max(.4, -tv.z), sunV, performance.now() / 1000);
 }
 
 // ---------- interfaz ----------
@@ -202,6 +214,7 @@ function buildUI() {
   let dn = null; const cv = renderer.domElement; cv.addEventListener('pointerdown', e => dn = { x: e.clientX, y: e.clientY, t: performance.now() });
   cv.addEventListener('pointerup', e => { if (!dn || Math.hypot(e.clientX - dn.x, e.clientY - dn.y) > 7 || performance.now() - dn.t > 500) return; const a = hitAnimal(e.clientX, e.clientY); if (a && !sel) return pet(a); const p = hit(e.clientX, e.clientY); if (sel && p) give(sel, p); else if (!sel) hint('Elige primero un alimento de la bandeja.'); });
   $('ritmo').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { speed = +b.dataset.v; showSpeed(); } }); $('sonido').addEventListener('click', e => { sound = !sound; e.currentTarget.setAttribute('aria-pressed', sound); if (sound) { audio(); squeak(A.raton, .6); } });
+  $('detalle').addEventListener('click', () => { frac = 1; tuned = 0; detail(!alto); try { localStorage.setItem(KEY + '-detalle', alto ? 'alto' : 'ligero'); } catch { } });
   for (const k of ['rata', 'raton']) $('f-' + k).querySelector('.seguir').addEventListener('click', () => setFollow(follow === A[k] ? null : A[k])); $('todo').addEventListener('click', () => setFollow(null)); showSpeed(); paint();
 }
 const give = (f, p) => { drop(f, p.x, p.z); for (const a of Object.values(A)) if (!a.asleep && a.act && /Observa|Olfatea|Explora|alza/.test(a.state)) interrupt(a, null); log(f.note); };

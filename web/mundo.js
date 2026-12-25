@@ -1,16 +1,16 @@
 // Terrario: luces, serrín, madera, bebedero, refugios, rueda y alimentos.
 import * as THREE from 'three';
+import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
+import apartamento from './luz/apartment.exr.js';                 // HDRI de Poly Haven (CC0), vía @pmndrs/assets
 export const HALF = { x: 6, z: 4 };
 const M = (o) => new THREE.MeshStandardMaterial(o), rnd = (a, b) => a + Math.random() * (b - a);
 const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; return o; };
 
 export function buildWorld(scene, renderer, T, low) {
-  // luz ambiente por imagen: cajas de luz sencillas
-  const env = new THREE.Scene(); env.add(new THREE.Mesh(new THREE.SphereGeometry(20), new THREE.MeshBasicMaterial({ color: 0x4c4640, side: THREE.BackSide })));
-  const box = (c, k, x, y, z, w, h) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide })); o.position.set(x, y, z); o.lookAt(0, 0, 0); env.add(o); };
-  box(0xfff1dc, 9, 3, 9, 3, 9, 6); box(0xcfe2ff, 5, -10, 4, 4, 4, 7); box(0xffd9a8, 2.5, 9, 3, -4, 4, 6);
-  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(env, .03).texture;
-  const sun = new THREE.DirectionalLight(0xfff0d8, 3); sun.castShadow = true; sun.shadow.mapSize.setScalar(low ? 1024 : 2048); const sc = sun.shadow.camera; sc.left = -7.5; sc.right = 7.5; sc.top = 6.5; sc.bottom = -6.5; sc.near = 1; sc.far = 30; sun.shadow.bias = -.0004; sun.shadow.normalBias = .025; sun.shadow.radius = 5;
+  // luz ambiente: interior real fotografiado en alto rango dinámico
+  const raw = atob(apartamento.split(',')[1]), buf = Uint8Array.from(raw, c => c.charCodeAt(0)).buffer, ex = new EXRLoader().parse(buf), hdr = new THREE.DataTexture(ex.data, ex.width, ex.height, ex.format, ex.type); hdr.mapping = THREE.EquirectangularReflectionMapping; hdr.colorSpace = THREE.LinearSRGBColorSpace; hdr.minFilter = hdr.magFilter = THREE.LinearFilter; hdr.needsUpdate = true;
+  const pmrem = new THREE.PMREMGenerator(renderer); scene.environment = pmrem.fromEquirectangular(hdr).texture; pmrem.dispose(); hdr.dispose();
+  const sun = new THREE.DirectionalLight(0xfff0d8, 3); sun.castShadow = true; sun.shadow.mapSize.setScalar(low ? 1024 : 4096); const sc = sun.shadow.camera; sc.left = -7.5; sc.right = 7.5; sc.top = 6.5; sc.bottom = -6.5; sc.near = 1; sc.far = 30; sun.shadow.bias = -.0004; sun.shadow.normalBias = .025; sun.shadow.radius = 5;
   const hemi = new THREE.HemisphereLight(0xdfe9ff, 0x8a6a48, .5), lamp = new THREE.PointLight(0xffc890, 0, 14, 1.6); lamp.position.set(3.4, 3.6, .5); scene.add(sun, sun.target, hemi, lamp);
 
   // suelo de serrín
@@ -66,7 +66,7 @@ export function buildWorld(scene, renderer, T, low) {
     homes: { rata: { x: 3.9, z: -2.45, yaw: .3, door: { x: 3.9, z: -.3 } }, raton: { x: 4.36, z: 1.69, y: .13, yaw: -.87, door: { x: 3.45, z: 2.45 } } },
     sky(h) { // hora 0-24
       const day = THREE.MathUtils.smoothstep(Math.sin((h - 6) / 24 * 6.2832), -.18, .35), gold = Math.max(0, 1 - Math.abs(Math.sin((h - 6) / 24 * 6.2832)) * 3) * day, a = (h - 6) / 12 * Math.PI, k = day > .25 ? .35 + .65 * Math.cos(a) : .5;
-      sun.position.set(-7 * k + 1, 9, 4.2); sun.color.setRGB(1, .93 - .28 * gold, .82 - .5 * gold).lerp(new THREE.Color(.45, .6, 1), 1 - day); sun.intensity = .7 + 2.9 * day; hemi.intensity = .10 + .12 * day; lamp.intensity = 13 * (1 - day); scene.environmentIntensity = .15 + .42 * day;
+      sun.position.set(-7 * k + 1, 9, 4.2); sun.color.setRGB(1, .93 - .28 * gold, .82 - .5 * gold).lerp(new THREE.Color(.45, .6, 1), 1 - day); sun.intensity = 1.1 + 2.9 * day; hemi.intensity = .10 + .12 * day; lamp.intensity = 18 * (1 - day); scene.environmentIntensity = .30 + .27 * day;
       scene.background.setRGB(.022, .017, .018).lerp(new THREE.Color(.21, .145, .09), day); return day; } };
 }
 

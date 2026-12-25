@@ -1,6 +1,8 @@
 // Esqueleto + animación procedural: marcha con apoyo real de patas, IK de dos huesos, cola con física.
 import * as THREE from 'three';
 import { makeMaterials } from './pelaje.js';
+import { buildStrands } from './hebras.js';
+import { buildLids } from './ojos.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
 const E = new THREE.Euler(), clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, UP = V(0, 1, 0);
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -10,15 +12,14 @@ export class Animal {
   constructor(gltf, S, look, tex) {
     this.S = S; this.s = S.scale; this.group = new THREE.Group();
     this.mat = makeMaterials(tex, S, look); this.U = this.mat.U;
-    const root = gltf.scene; this.group.add(root); this.bones = {}; this.pick = [];
+    const root = gltf.scene; this.group.add(root); this.bones = {}; this.pick = []; this.m = {};
     root.traverse(o => {
       if (o.isBone) this.bones[o.name] = o;
       if (!o.isSkinnedMesh) return;
-      const kind = o.name.split('_')[1]; o.material = this.mat[kind]; o.frustumCulled = false;
+      const kind = o.name.split('_')[1]; this.m[kind] = o; o.material = this.mat[kind]; o.frustumCulled = false;
       o.castShadow = ['piel', 'cola', 'oreja'].includes(kind); o.receiveShadow = kind !== 'ojo';
       if (kind === 'piel') this.pick.push(o);
       if (kind === 'pelo') { const g = new THREE.InstancedBufferGeometry(); g.index = o.geometry.index; Object.assign(g.attributes, o.geometry.attributes); g.instanceCount = 24; o.geometry = g; this.furGeo = g; }
-      if (kind === 'ojo') { o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox; this.U.uEyeY.value.set((b.min.y + b.max.y) / 2, (b.max.y - b.min.y) / 2); }
       if (kind === 'cola') { const uv = o.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * S.tailRep); }
     });
     // glTF trae los huesos girados -90° en X: se rebasa todo a rotación identidad y se recalculan las inversas
@@ -27,6 +28,7 @@ export class Animal {
     this.order = []; const add = (b, par) => { const n = { b, par, rest: b.position.clone(), g: V(), q: Q() }; b.userData.n = n; this.order.push(n); this[b.name] = n; b.children.forEach(c => c.isBone && add(c, n)); };
     add(this.bones.hips, null); for (const n of this.order) { n.g.copy(n.par ? n.par.g : V()).add(n.rest); n.r0 = n.g.clone(); }
     const seen = new Set(); root.traverse(o => { if (o.isSkinnedMesh && !seen.has(o.skeleton)) { seen.add(o.skeleton); o.skeleton.bones.forEach((b, i) => o.skeleton.boneInverses[i].makeTranslation(-b.userData.n.r0.x, -b.userData.n.r0.y, -b.userData.n.r0.z)); } });
+    this.lids = buildLids(this.m.ojo, this.head.r0, tex.skin, look.lid); this.bones.head.add(this.lids.group);
     this.legs = [['leg', 'L', 0], ['arm', 'L', .28], ['leg', 'R', .5], ['arm', 'R', .78]].map(([k, sd, ph]) => ({ k, sd, ph, x: sd === 'L' ? 1 : -1,
       U: this[k + 'U' + sd], L: this[k + 'L' + sd], F: this[(k === 'arm' ? 'hand' : 'foot') + sd], w: V(), from: V(), swing: 0, pitch: 0, lift: 0 }));
     for (const l of this.legs) { l.a = l.L.rest.length(); l.b = l.F.rest.length(); l.da = l.L.rest.clone().normalize(); l.db = l.F.rest.clone().normalize(); l.home = l.F.r0.clone(); }
@@ -37,6 +39,13 @@ export class Animal {
     this.p = { sit: 0, down: 0, rear: 0, curl: 0, crouch: 0, chew: 0, groom: 0, hold: 0, blink: 0, lookYaw: 0, lookPitch: 0, sniff: .3, ears: 0, fold: 0 };
     this.c = { ...this.p }; this.mouth = V(); this.handMid = V(); this.fat = 0; this.nextBlink = 2; this.blinkT = 0; this.earT = [0, 0];
   }
+  // hebras reales (detalle alto): sustituyen a los pelos de guarda; las capas quedan como subpelo
+  setStrands(total) {
+    if (total && !this.hebras) { const f = this.m.pelo, h = new THREE.SkinnedMesh(buildStrands(this.m, this.S, total), this.mat.hebra); h.bind(f.skeleton, f.bindMatrix); h.frustumCulled = false; h.receiveShadow = true; f.parent.add(h); this.hebras = h; }
+    if (this.hebras) this.hebras.visible = !!total; this.m.guarda.visible = !total; this.U.uLen.value = this.S.fur * this.s * (total ? .80 : 1);
+    if (this.hebras) this.hebras.geometry.userData.on = !!total;
+  }
+  lod(dist, frac) { const h = this.hebras; if (!h?.visible) return; const k = clamp(1.15 - (dist / this.s - 4) / 16, .22, 1) * frac; h.geometry.instanceCount = h.geometry.userData.total * k | 0; this.U.uWid.value = .0015 * this.s / Math.sqrt(k); }
   setShells(n) { this.furGeo.instanceCount = n; this.U.uShells.value = n; }
   place(x, z, yaw) { this.pos.set(x, 0, z); this.yaw = yaw; for (const l of this.legs) { this.toWorld(l.home, l.w); l.swing = 0; } const o = this.tail.map(n => this.toWorld(n.r0, V())); o.push(this.toWorld(this.tail.at(-1).r0.clone().add(V(0, 0, -this.seg)), V())); this.tp = o; this.tv = o.map(p => p.clone()); }
   toWorld(p, out) { return out.copy(p).applyAxisAngle(UP, this.yaw).add(this.pos); }
@@ -106,7 +115,7 @@ export class Animal {
     this.group.position.copy(this.pos); this.group.rotation.y = this.yaw;
     // --- uniforms
     this.nextBlink -= dt; if (this.nextBlink < 0) { this.nextBlink = 2 + Math.random() * 6; this.blinkT = 1; } this.blinkT = Math.max(0, this.blinkT - dt * 7);
-    const U = this.U; U.uBreath.value = br * (.7 + run * .6); U.uFat.value = this.fat; U.uBlink.value = Math.max(c.blink, Math.sin(this.blinkT * Math.PI), c.groom * .8); U.uTime.value = t; U.uSun.value.copy(sunView);
+    const U = this.U; U.uBreath.value = br * (.7 + run * .6); U.uFat.value = this.fat; this.lids.set(Math.max(c.blink, Math.sin(this.blinkT * Math.PI), c.groom * .8)); U.uTime.value = t; U.uSun.value.copy(sunView);
     U.uWhisk.value = c.sniff * Math.sin(t * 45) * .8 + .25 * Math.sin(t * 3);
   }
   updateTail(dt) {

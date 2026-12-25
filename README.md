@@ -14,9 +14,12 @@ python3 -m http.server 8000 --directory web
 
 Después abre <http://localhost:8000>. Requiere WebGL 2.
 
+El botón «Detalle» alterna entre el modo alto (hebras reales y efecto de cámara) y el ligero, que es el de partida en móviles. Si el equipo va justo, la página baja la calidad sola.
+
 ## Contenido
 
-- `web/`: el simulador. `main.js` (conducta, necesidades e interfaz), `animal.js` (animación procedural), `pelaje.js` (sombreadores del pelo y la piel), `mundo.js` (terrario y alimentos).
+- `web/`: el simulador. `main.js` (conducta, necesidades e interfaz), `animal.js` (animación procedural), `pelaje.js` (sombreadores del pelo y la piel), `hebras.js` (pelo hebra a hebra), `ojos.js` (iris, párpados y venas), `camara.js` (oclusión, sombras de contacto y profundidad de campo), `mundo.js` (terrario y alimentos).
+- `web/luz/`: HDRI «apartment» de Poly Haven (CC0), tomado de `@pmndrs/assets`.
 - `blender/`: `roedores.py` genera los modelos con código; `roedores.blend` es la escena editable.
 - `texturas_originales/`: imágenes de Higgsfield a 2K. `web/tex/` contiene las versiones de 1024 px.
 

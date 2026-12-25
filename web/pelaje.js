@@ -1,5 +1,6 @@
 // Materiales: pelaje por capas (shell fur), pelos de guarda, piel, cola, orejas y ojos.
 import * as THREE from 'three';
+import { irisShader, veinTexture } from './ojos.js';
 
 // Volumen 3D repetible con "hebras": R = altura de la hebra según la distancia a su eje, G = identificador.
 // Al usar la posición de reposo como coordenada, el pelo no tiene costuras ni necesita UV.
@@ -47,12 +48,18 @@ export function makeMaterials(tex, S, look) {
   const U = { uBreath: { value: 0 }, uFat: { value: 0 }, uS: { value: S.scale }, uTime: { value: 0 }, uLen: { value: S.fur * S.scale },
     uShells: { value: 24 }, uPelt: { value: tex.pelt }, uBelly: { value: new THREE.Color(look.belly) }, uStrand: { value: tex.strand },
     uFreq: { value: look.freq }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSkin: { value: tex.skin }, uGain: { value: look.gain },
-    uBlink: { value: 0 }, uEyeY: { value: new THREE.Vector2(0, 1) }, uWhisk: { value: 0 } };
+    uWid: { value: .0021 * S.scale }, uPix: { value: .001 }, uWhisk: { value: 0 } };
+  U.uVenas = { value: veinTexture() };
   const inject = (m, v, f) => { m.onBeforeCompile = s => { Object.assign(s.uniforms, U); v && (s.vertexShader = v(s.vertexShader)); f && (s.fragmentShader = f(s.fragmentShader)); }; m.customProgramCacheKey = () => m.name; return m; };
+  // Dispersión en la fibra (Marschner simplificado): R = brillo blanco, TRT = brillo teñido, TT = luz que atraviesa a contraluz
   const HAIR_SPEC = `
-    { vec3 T = normalize(vHair), H = normalize(uSun + normalize(vViewPosition));
-      float sp = sqrt(max(0., 1.-pow(dot(T,H),2.)));
-      outgoingLight += (pow(sp, 60.)*.55 + pow(sp, 14.)*.16)*reflectedLight.directDiffuse*vMask.z*smoothstep(.2, 1., vT); }
+    { vec3 T = normalize(vHair), Vv = normalize(vViewPosition), A = diffuseColor.rgb; float tl = dot(T,uSun), tv = dot(T,Vv), sl = sqrt(max(1e-3,1.-tl*tl)), sv = sqrt(max(1e-3,1.-tv*tv));
+      float h = (asin(clamp(tl,-1.,1.))+asin(clamp(tv,-1.,1.)))*.5, cp = clamp((dot(uSun,Vv)-tl*tv)/(sl*sv), -1., 1.);
+      float R = exp(-pow((h+.07)/.11, 2.))*sqrt(.5+.5*cp), TRT = exp(-pow((h-.10)/.20, 2.))*smoothstep(-.2, 1., cp), TT = exp(-pow((h+.03)/.16, 2.))*pow(max(0., -cp), 5.);
+      vec3 lc = directLight.color*(vMask.z*smoothstep(.1, .9, vT));
+      float cara = smoothstep(-.35, .35, dot(normalize(vNormal), uSun));
+      outgoingLight += lc*(R*.030*cara + TRT*.30*cara*A + TT*.95*sqrt(A)*.35);
+      float w = max(0., (dot(normalize(vNormal), uSun)+.45)/1.45)-max(0., dot(normalize(vNormal), uSun)); outgoingLight += lc*A*w*.28; }
     #include <opaque_fragment>`;
 
   // --- capas de pelo
@@ -99,32 +106,58 @@ export function makeMaterials(tex, S, look) {
   const skin = inject(new THREE.MeshStandardMaterial({ name: 'piel', roughness: .55, envMapIntensity: .8 }),
     v => v.replace('#include <common>', '#include <common>\n' + VERT_PARS).replace('#include <begin_vertex>', `vRest = position; vMask = _mask; vRestN = normal;
       vec3 transformed = position + cuerpo(position, normal);`),
-    f => f.replace('#include <common>', '#include <common>\n' + PELT + TRI + 'float hSkin;')
+    f => f.replace('#include <common>', '#include <common>\n' + PELT + TRI + 'float hSkin, hFino, desn; uniform vec3 uSun;')
       .replace('#include <map_fragment>', `vec3 sk = tri(vRest/uS*1.9, vRestN); hSkin = tri(vRest/uS*6., vRestN).g;
-      sk = mix(vec3(dot(sk, vec3(.33))), sk, .8)*(.50+.62*hSkin); float pelo = smoothstep(.0, .22, vMask.x); vec3 q = vRest/uS;
+      hFino = tri(vRest/uS*19., vRestN).g; sk = mix(vec3(dot(sk, vec3(.33))), sk, .92)*(.46+.42*hSkin+.24*hFino); float pelo = smoothstep(.0, .22, vMask.x); vec3 q = vRest/uS;
       if (q.y > .60 && q.z > .45) pelo = max(pelo, .92);          // cerco del ojo oscuro
+      float arr = q.y < .10 ? .5+.5*sin(q.z*170.+sin(q.x*60.)*1.2) : .5; hSkin += (arr-.5)*.22+hFino*.5; sk *= .90+.16*arr; desn = 1.-pelo;   // pliegues de los dedos
       vec3 und = mix(pelt(vRest)*.45, uBelly*.6, vMask.y);
       diffuseColor.rgb = mix(sk, und, pelo)*mix(.5, 1., vMask.z);`)
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = bump(normal, -vViewPosition, hSkin, .010*uS);'));
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = bump(normal, -vViewPosition, hSkin, .011*uS);')
+      .replace('#include <roughnessmap_fragment>', 'float trufa = smoothstep(1.02, 1.08, vRest.z/uS); float roughnessFactor = mix(mix(.72, .50, hFino), .26, trufa*desn);')
+      .replace('#include <opaque_fragment>', `{ float nl = dot(normal, uSun); vec3 w = vec3(.50,.20,.12), wr = max(vec3(0.), (nl+w)/((1.+w)*(1.+w)))-max(0., nl);   // la luz se dispersa bajo la piel y sale rojiza
+        outgoingLight += desn*diffuseColor.rgb*directLight.color*(max(vec3(0.), wr)*.32+vec3(.085,.022,.014)*pow(max(0.,-nl), 1.4)*vMask.z); }
+      #include <opaque_fragment>`));
 
   const tail = new THREE.MeshStandardMaterial({ name: 'cola', map: tex.tail, bumpMap: tex.tail, bumpScale: 2.2, roughness: .62, color: look.tail });
   // --- oreja con translucidez
   const ear = inject(new THREE.MeshStandardMaterial({ name: 'oreja', map: tex.skin, bumpMap: tex.skin, bumpScale: 1.5, roughness: .6, color: look.ear, side: THREE.DoubleSide }), null,
-    f => f.replace('#include <common>', '#include <common>\nuniform vec3 uSun;')
-      .replace('#include <map_fragment>', '#include <map_fragment>\n { float g = dot(diffuseColor.rgb, vec3(.33)); diffuseColor.rgb = mix(vec3(g), diffuseColor.rgb, .62)*mix(.42, .80, smoothstep(0., .6, vMapUv.y)); }')
-      .replace('#include <opaque_fragment>', `outgoingLight += diffuseColor.rgb*vec3(1.,.42,.32)*pow(max(0., dot(-normal, uSun)), 1.5)*length(directLight.color)*.09;
+    f => f.replace('#include <common>', '#include <common>\nuniform vec3 uSun; uniform sampler2D uVenas; float vena;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\n { float g = dot(diffuseColor.rgb, vec3(.33)); diffuseColor.rgb = mix(vec3(g), diffuseColor.rgb, .62)*mix(.42, .80, smoothstep(0., .6, vMapUv.y)); vena = texture2D(uVenas, vMapUv).r; diffuseColor.rgb *= mix(vec3(1.), vec3(.86,.52,.52), vena*.75); }')
+      .replace('#include <opaque_fragment>', `float nl = dot(normal, uSun); vec3 tras = directLight.color+vec3(.10)*directLight.color.r;
+      outgoingLight += diffuseColor.rgb*tras*(vec3(.30,.095,.060)*pow(max(0., -nl), .9)*(1.-.65*vena)+vec3(.05,.02,.012)*max(0., 1.-abs(nl)));
       #include <opaque_fragment>`));
   // --- ojo con párpado
-  const eye = inject(new THREE.MeshPhysicalMaterial({ name: 'ojo', color: 0x070505, roughness: .12, clearcoat: 1, clearcoatRoughness: .02, envMapIntensity: 1.6 }),
-    v => v.replace('#include <common>', '#include <common>\nvarying vec3 vR;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vR = position;'),
-    f => f.replace('#include <common>', '#include <common>\nvarying vec3 vR; uniform float uBlink; uniform vec2 uEyeY; float lid;')
-      .replace('#include <map_fragment>', `float y = (vR.y-uEyeY.x)/uEyeY.y; lid = max(step(mix(1.1,-.12,uBlink), y), step(y, mix(-1.1,-.12,uBlink)));
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.075,.05,.035), lid);`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, .8, lid);')
-      .replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, totalDiffuse, lid);\n#include <opaque_fragment>'));
+  const eye = irisShader(new THREE.MeshPhysicalMaterial({ name: 'ojo', color: 0xffffff, roughness: .35, clearcoat: 1, clearcoatRoughness: .05, envMapIntensity: 4.5 }), U);
+
+  // --- hebras individuales
+  const hebra = inject(new THREE.MeshStandardMaterial({ name: 'hebra', roughness: .85, side: THREE.DoubleSide, alphaToCoverage: true, envMapIntensity: .75 }),
+    v => v.replace('#include <common>', '#include <common>\n' + VERT_PARS + 'attribute vec2 aTira; attribute vec4 aRnd; uniform float uWid, uPix; varying vec4 vRnd; varying float vCov;')
+      .replace('#include <beginnormal_vertex>', `vec3 n0 = normalize(normal), cb = normalize(_comb+1e-5); vec3 rq = position/uS; float t = aTira.x, vello = step(1.5, _mask.y);
+        vec3 mech = sin(rq.yzx*vec3(31.,27.,37.)+sin(rq.zxy*19.)*1.7)+.6*sin(rq.zxy*vec3(83.,71.,77.));         // mechones
+        vec3 dir = cb+mech*.17*(1.-vello)+(aRnd.xyz-.5)*mix(.42, .9, vello); dir -= n0*dot(dir, n0);
+        float ln = uLen*_mask.x*mix(.70+.62*aRnd.w*aRnd.w+step(.94, aRnd.x)*.45, 1., vello); float lev = mix(1., .8, vello);
+        vec3 off = (n0*(.92*t-.40*t*t)*lev+dir*(.18*t+.92*t*t))*ln; vec3 objectNormal = normalize(n0*(.92-.80*t)*lev+dir*(.18+1.84*t));`)
+      .replace('#include <normal_vertex>', `vHair = normalize(transformedNormal); vec3 nS = n0;
+        #ifdef USE_SKINNING
+          nS = (skinMatrix*vec4(n0, 0.)).xyz;
+        #endif
+        transformedNormal = normalMatrix*nS; vNormal = normalize(transformedNormal);`)
+      .replace('#include <begin_vertex>', 'vRest = position; vMask = _mask; vRestN = n0; vT = t; vRnd = aRnd; vec3 transformed = position+cuerpo(position, n0)+off;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        { vec3 sd = normalize(cross(vHair, normalize(mvPosition.xyz))); float w = uWid*mix(.62, 1., smoothstep(.2, .6, _mask.x))*mix(1., .55, vello)*(1.-.75*t*t), mn = -mvPosition.z*uPix*.62, ww = max(w, mn); vCov = w/ww; mvPosition.xyz += sd*aTira.y*ww; gl_Position = projectionMatrix*mvPosition; }`),
+    f => f.replace('#include <common>', '#include <common>\n' + PELT + 'uniform float uGain; uniform vec3 uSun; varying float vT, vCov; varying vec3 vHair; varying vec4 vRnd;')
+      .replace('#include <map_fragment>', `vec3 c;
+        if (vMask.y > 1.5) c = vec3(.42,.33,.27); else {
+          vec3 ft = pelt(vRest); c = ft*uGain*(.62+.75*vRnd.y); float negro = step(.80, vRnd.z);                    // agutí: base gris, banda ocre, punta oscura
+          vec3 ag = mix(c*.62, c*vec3(1.34,1.20,.98), smoothstep(.38,.62,vT)*(1.-smoothstep(.80,.98,vT))); ag = mix(ag, ag*.34, max(negro*.8, smoothstep(.86,1.,vT)));
+          float bl = smoothstep(.15, .85, vMask.y+(vRnd.x-.5)*.4); c = mix(ag, uBelly*(.72+.5*vRnd.y), bl); c *= mix(.42, 1.08, smoothstep(0., .6, vT))*mix(.58, 1., vMask.z); }
+        diffuseColor.rgb = c; diffuseColor.a = clamp(vCov*1.05, .0, 1.)*(vMask.y > 1.5 ? .5 : 1.); if (diffuseColor.a < .05) discard;`)
+      .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
+      .replace('#include <opaque_fragment>', HAIR_SPEC));
   const whisk = inject(new THREE.MeshStandardMaterial({ name: 'bigote', color: look.whisk, roughness: .35 }),
     v => v.replace('#include <common>', '#include <common>\nattribute vec3 _mask; uniform float uWhisk, uS;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed.z += uWhisk*_mask.x*_mask.x*.13*uS; transformed.y += uWhisk*_mask.x*.03*uS;'));
-  return { U, pelo: fur, guarda: guard, piel: skin, cola: tail, oreja: ear, ojo: eye, bigote: whisk,
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed -= normal*uS*.0023*(1.-_mask.x);\n transformed.z += uWhisk*_mask.x*_mask.x*.13*uS; transformed.y += uWhisk*_mask.x*.03*uS;'));
+  return { U, pelo: fur, guarda: guard, piel: skin, cola: tail, oreja: ear, ojo: eye, hebra, bigote: whisk,
     una: new THREE.MeshStandardMaterial({ color: 0xd9bfae, roughness: .35 }), diente: new THREE.MeshStandardMaterial({ color: 0xe2a94e, roughness: .3 }) };
 }
