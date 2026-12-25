@@ -30,7 +30,7 @@ Se lanzan de 1 a 500 por toque, sin tope. Su conducta depende de cuántas sean: 
 
 ## Escolopendra gigante
 
-Se suelta de cría (unos 6 cm) y crece mudando la piel, que deja en el suelo, hasta pasar de los 30 cm. De día se esconde; de noche caza: bichitos y hormigas de pequeña, crías y ratones después, y ratas de adulta. Se enrolla en la presa, la sujeta con las patas y le inyecta veneno. Los roedores huyen, pero una rata adulta puede plantarle cara y matarla. Está en `web/escolopendra.js`; el modelo, en `blender/escolopendra.py`.
+Se suelta de cría (6 cm), joven (17 cm) o adulta (31 cm). Crece mudando la piel, que deja en el suelo, hasta pasar de los 30 cm. De día se esconde; de noche caza: bichitos y hormigas de pequeña, crías y ratones después, y ratas de adulta. Se enrolla en la presa, la sujeta con las patas y le inyecta veneno. Los roedores huyen, pero una rata adulta puede plantarle cara y matarla. Está en `web/escolopendra.js`; el modelo, en `blender/escolopendra.py`.
 
 ## Abrirlo
 

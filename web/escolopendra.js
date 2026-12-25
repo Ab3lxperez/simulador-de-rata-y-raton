@@ -40,7 +40,9 @@ export function crearEscolopendras(X) {
     const e = { id: ++nid, largo, pos: V(x, y, z), up: V(0, 1, 0), yaw: rnd(0, 6.28), group: { visible: true }, vel: V(0, -.3, 0), v: 0, fase: Math.random(), est: 'cae', t: 0, vida: 100, energia: 62, mudas: 0, muda: 8, pal: 0, boca: .2, alza: 0, prof: 0, tono: Math.random(), rumbo: rnd(0, 6.28), lado: 1, tl: 0, antx: [0, 0], mira: 0, P: [], N: [], muerta: false, miedo: 0, esp: 0 };
     e.madura = clamp((largo - CRIA) / (ADULTA - CRIA), 0, 1); talla(e); for (let i = 0; i <= NS + 1; i++) { e.P.push(V(x - Math.sin(e.yaw) * i * e.l, y, z - Math.cos(e.yaw) * i * e.l)); e.N.push(V(0, 1, 0)); } e.pos = e.P[0]; E.push(e); return e;
   }
-  const lanzar = (x, z) => { const e = nueva(clamp(x, -7.8, 7.8), 1.7, clamp(z, -5, 5)); e.vel.set(rnd(-.3, .3), -.2, rnd(-.3, .3)); return e; }, cm = e => Math.round(e.largo * CM);
+  // las grandes caen con el cuerpo hacia el centro, para que quepan
+  const lanzar = (x, z, largo = CRIA) => {
+    x = clamp(x, -7.8, 7.8); z = clamp(z, -5, 5); const e = nueva(x, 1.7, z, largo); if (largo > 1) { e.energia = 40; e.yaw = Math.atan2(x, z) + rnd(-.4, .4); e.P.forEach((p, i) => p.set(x - Math.sin(e.yaw) * i * e.l, 1.7, z - Math.cos(e.yaw) * i * e.l)); } e.vel.set(rnd(-.3, .3), -.2, rnd(-.3, .3)); return e; }, cm = e => Math.round(e.largo * CM);
   const quita = e => { const i = E.indexOf(e); if (i >= 0) E.splice(i, 1); e.fuera = true; suelta(e); }, dd = (e, x, z) => Math.hypot(e.pos.x - x, e.pos.z - z);
   const GUARIDAS = [[-7.95, -5.15], [8, 5.15], [-7.4, .1], [1.7, -5.2], [8, 1.5], [-2.6, -5.25], [3.65, -.45], [1.95, 5.15]], noche = () => X.reloj() > 20 || X.reloj() < 6.5;
   const guarida = e => GUARIDAS.map(g => [g, Math.hypot(e.pos.x - g[0], e.pos.z - g[1]) + 6 * E.some(o => o !== e && o.casa === g) + rnd(0, 2)]).sort((a, b) => a[1] - b[1])[0][0];
