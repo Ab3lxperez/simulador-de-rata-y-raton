@@ -301,7 +301,7 @@ function live(a, h) {
   n.comida = Math.max(0, n.comida - 2.6 * act * m * h); n.agua = Math.max(0, n.agua - 4 * act * h); n.energia = clamp(n.energia + (a.asleep ? 17 : -5.0 * act) * h, 0, 100); n.higiene = Math.max(nido(a) ? 60 : 0, n.higiene - 5 * h); if (nido(a) && A[a.nodriza || a.madre]) { n.energia = 90; n.agua = Math.max(n.agua, 30); n.salud = Math.max(n.salud, 40); }
   if (a.bio < 1) { const b0 = a.bio; a.bio = Math.min(1, a.bio + h / 24 / CRECER * (n.comida > 20 ? 1 : .4)); a.age += h / 24 * 15; if ((a.crec = (a.crec || 0) + h) > .15 || a.bio === 1) { a.crec = 0; crecer(a); } if (b0 < 1 && a.bio === 1) { log(`${a.name} ya es adult${o_a(a)}.`); refrescar(); } }
   if (a.gest) a.gest = Math.min(GESTACION, a.gest + h / 24); else if (a.celo > 0) a.celo -= h; n.animo = clamp(n.animo + (n.comida > 40 && n.agua > 40 ? .3 : -3.5) * h, 0, 100);
-  const bad = (n.comida < 8) + (n.agua < 8) * 1.4; n.salud = clamp(n.salud + (bad ? -4 * bad : n.comida > 35 && n.agua > 35 ? 2.4 : 0) * h, 0, 100);
+  const bad = (n.comida < 8) + (n.agua < 8) * 1.4; if (n.salud > 0) n.salud = clamp(n.salud + (bad ? -4 * bad : n.comida > 35 && n.agua > 35 ? 2.4 : 0) * h, 0, 100);
   a.w += a.S.g * h * (n.comida < 8 ? -.020 : n.comida < 25 ? -.010 : -.0012 * act * (a.w / a.S.g) ** 1.6); a.w = clamp(a.w, a.S.g * .56, a.S.g * 2.5); vida.cuerpo(a, h); a.age += h / 24; a.stress = Math.max(0, a.stress - h);
 }
 
