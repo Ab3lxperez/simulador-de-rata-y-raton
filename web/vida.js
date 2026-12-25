@@ -1,9 +1,10 @@
 // Vida en sociedad: hacinamiento, jerarquía y peleas, peso, vejez y muerte.
 import { nombre, nombrados } from './familia.js';
 import { fase } from './restos.js';
+import { rabia } from './bestias.js';
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), rnd = (a, b) => a + Math.random() * (b - a), dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const AFORO = 14;                                               // individuos por especie que conviven sin agobio
-const CAUSA = { hambre: 'de hambre', sed: 'de sed', pelea: 'por las heridas de una pelea', vejez: 'de vieja edad', obesidad: 'por la obesidad', hormigas: 'atacad@ por las hormigas', veneno: 'por el veneno de la escolopendra' };
+const CAUSA = { hambre: 'de hambre', sed: 'de sed', pelea: 'por las heridas de una pelea', vejez: 'de vieja edad', obesidad: 'por la obesidad', hormigas: 'atacad@ por las hormigas', garras: 'despedazad@ por ', veneno: 'por el veneno de la escolopendra' };
 
 export function crearVida(X) {
   const { A, list, scene, go, pose, wait, face, interrupt, squeak, log, spawn, crecer, refrescar, store, freeSpot, crumb, foods, Fis, crias, adulto, nido, restos, carrona, alMorir } = X, muertos = [], cronica = { rata: [], raton: [] }, espera = { rata: 0, raton: 0 };
@@ -16,9 +17,9 @@ export function crearVida(X) {
   const guarda = a => ({ rango: a.rango, agres: a.agres, dias: a.dias, dura: a.dura, forastero: a.forastero, nodriza: a.nodriza, herida: a.herida, victorias: a.victorias, ...(a.dosis ? { gh: +a.gh.toFixed(3), ghMeta: +a.ghMeta.toFixed(3), ghV: a.ghV, madurar: a.madurar, madV: a.madV, dosis: a.dosis } : {}) });
 
   // ---------- cuerpo y salud ----------
-  function cuerpo(a, h) {
+  function cuerpo(a, h, hc = h) {
     const n = a.n, r = a.w / a.S.g; a.fat = clamp(r > 1 ? (r - 1) * 1.55 : (r - 1) * 2.4, -1, 2.3) * (nido(a) ? .4 : 1) + a.gest * 1.15; a.obeso = clamp((r - 1.35) / .9, 0, 1); a.flaco = nido(a) ? 0 : clamp((.86 - r) / .28, 0, 1);
-    if (adulto(a)) a.dias += h / 24 * (1 + a.obeso + .5 * a.flaco + .35 * (a.gh - 1)); a.vejez = clamp((a.dias / a.dura - .72) / .28, 0, 1); a.vel = (1 - .48 * a.obeso) * (1 - .40 * a.flaco) * (1 - .35 * a.vejez) * (a.herida > 40 ? .8 : 1); if (Math.abs((a.gob || 0) - a.obeso) > .05) { a.gob = a.obeso; crecer(a); }
+    if (adulto(a)) a.dias += hc / 24 * (1 + a.obeso + .5 * a.flaco + .35 * (a.gh - 1)); a.vejez = clamp((a.dias / a.dura - .72) / .28, 0, 1); a.vel = (1 - .48 * a.obeso) * (1 - .40 * a.flaco) * (1 - .35 * a.vejez) * (a.herida > 40 ? .8 : 1); if (Math.abs((a.gob || 0) - a.obeso) > .05) { a.gob = a.obeso; crecer(a); }
     const tope = 100 - 35 * a.obeso - 45 * a.flaco - 30 * a.vejez; if (n.salud > tope) n.salud = Math.max(tope, n.salud - 4 * h); a.herida = Math.max(0, a.herida - 2.2 * h); a.picado = Math.max(0, (a.picado || 0) - 60 * h); if (a.golpe && (a.golpe.h -= h) < 0) a.golpe = null; const g = agobio(a.kind); if (g && !nido(a)) n.animo = Math.max(0, n.animo - 1.8 * g * h); a.U.uHerida.value += (clamp(a.herida / 55, 0, 1) - a.U.uHerida.value) * .1; a.U.uCana.value = a.vejez; a.U.uLen.value = a.S.fur * a.s * (a.alto ? 1 : .62) * a.fur * (1 + .35 * (1 - clamp(a.bio / .8, 0, 1))) * (1 - .38 * a.flaco) * (a.finura || 1);
     if (nido(a) && !A[a.nodriza || a.madre]) { const t = grupo(a.kind).filter(f => f.sex === 'h' && adulto(f) && f.n.salud > 25 && f !== a).sort((x, y) => crias(y).length - crias(x).length)[0]; if (t) { a.nodriza = t.id; if (!(a.aviso)) anota(a.kind, `${t.name} se hace cargo de ${a.name}.`); a.aviso = 1; } }
   }
@@ -27,10 +28,10 @@ export function crearVida(X) {
   // ---------- muerte ----------
   function morir(a, causa, callada) {
     interrupt(a, null); if (a.pareja) { a.pareja.pareja = null; a.pareja = null; } if (Fis.zona(a.pos.x, a.pos.z) === 'rueda') a.pos.z += 1.3; delete A[a.id]; Object.assign(a, { muerta: true, free: true, asleep: true, speed: 0, casa: null, horas: 0, mord: 0, cria: false, roll: 0, lado: Math.random() < .5 ? 1 : -1, zona: '' }); a.refugio = !!Fis.zona(a.pos.x, a.pos.z); pose(a, { blink: 1, sniff: 0, fold: .5 }); muertos.push(a); 
-    if (callada) return; const h = a.golpe?.de; anota(a.kind, `${a.name} ha muerto ${causa === 'pelea' && h ? `por las heridas de su pelea con ${h}` : causa === 'vejez' ? (a.sex === 'h' ? 'de vieja' : 'de viejo') : CAUSA[causa].replace('@', o_a(a))}.`); alMorir(a); if (!grupo(a.kind).length) anota(a.kind, a.kind === 'rata' ? 'Ya no queda ninguna rata.' : 'Ya no queda ningún ratón.'); refrescar(); store();
+    if (callada) return; const h = a.golpe?.de; anota(a.kind, `${a.name} ha muerto ${causa === 'pelea' && h ? `por las heridas de su pelea con ${h}` : causa === 'vejez' ? (a.sex === 'h' ? 'de vieja' : 'de viejo') : CAUSA[causa].replace('@', o_a(a))}${causa === 'garras' ? a.devorado : ''}.`); alMorir(a); if (!grupo(a.kind).length) anota(a.kind, a.kind === 'rata' ? 'Ya no queda ninguna rata.' : 'Ya no queda ningún ratón.'); refrescar(); store();
   }
   function retira(a) { const i = muertos.indexOf(a); if (i >= 0) muertos.splice(i, 1); scene.remove(a.group); restos.quita(a); if (a.carne) { a.carne.gone = true; a.carne = null; } X.alIrse(a); a.libera(); }
-  function revisa() { for (const a of list()) { const n = a.n; if (n.salud <= 0) morir(a, a.veneno > 0 ? 'veneno' : a.picado > 0 ? 'hormigas' : a.golpe ? 'pelea' : n.agua < 8 ? 'sed' : 'hambre'); else if (a.dias > a.dura && (!Fis.zona(a.pos.x, a.pos.z) && !a.free || a.dias > a.dura + 1) && !a.gest && !crias(a).length) morir(a, a.obeso > .5 ? 'obesidad' : 'vejez'); } }
+  function revisa() { for (const a of list()) { const n = a.n; if (n.salud <= 0) morir(a, a.devorado ? 'garras' : a.veneno > 0 ? 'veneno' : a.picado > 0 ? 'hormigas' : a.golpe ? 'pelea' : n.agua < 8 ? 'sed' : 'hambre'); else if (a.dias > a.dura && (!Fis.zona(a.pos.x, a.pos.z) && !a.free || a.dias > a.dura + 1) && !a.gest && !crias(a).length) morir(a, a.obeso > .5 ? 'obesidad' : 'vejez'); } }
   function cadaveres(dt, h) { for (const a of [...muertos]) { if (!a.esf) continue; if (a.refugio) { a.horas += h; if (a.horas > 5) { if (!a.hunde) anota(a.kind, `La familia entierra a ${a.name} bajo el serrín del refugio.`); a.hunde = (a.hunde || 0) + dt * .10 * a.sw; if (a.hunde > .95 * a.sw) retira(a); } continue; }
     const f0 = fase(a); if (!a.carne && a.horas > 2 && a.horas < 60) a.carne = carrona(a); if (a.carne && a.horas > 66) { a.carne.gone = true; a.carne = null; } if (restos.paso(a, h, dt, X.reloj())) { log(`De ${a.name} ya no queda nada: ha vuelto al suelo.`); retira(a); } else if (f0 !== fase(a)) log(`${a.name}: ${fase(a)}.`); } }
 
@@ -43,23 +44,24 @@ export function crearVida(X) {
   // ---------- peleas ----------
   const vale = b => b && !b.muerta && !b.free && !b.asleep && A[b.id] === b;
   const fuerza = a => a.sw ** 1.5 * (.4 + .6 * a.n.salud / 100) * (.7 + .6 * a.rango) * (1 - .25 * a.obeso - .4 * a.flaco - .3 * a.vejez) * (a.sex === 'm' ? 1.1 : 1) * rnd(.85, 1.15);
-  function opciones(a, C) {
+  function opciones(a, C) { if (a.monta) return;
     const cad = muertos.find(m => dist(m.pos, a.pos) < 4 && !(a.velo ||= new Set()).has(m.id)); if (cad) C.push([rnd(12, 46), () => velar(a, cad)]);
     if (a.bio < .7 || a.rina > a.t || a.n.salud < 14 || a.gest > .6 || a.pareja) return; const g = agobio(a.kind), G = grupo(a.kind).filter(b => b !== a && vale(b) && b.bio > .7 && !b.pareja && b.n.salud > 4 && !b.enRina && !(a.teme?.id === b.id && a.teme.t > a.t) && dist(a.pos, b.pos) < 3.2); if (!G.length) return;
     const hambre = clamp((62 - a.n.comida) / 50, 0, 1), F = foods.find(f => f.by && f.by !== a && G.includes(f.by)); if (F && hambre) C.push([26 * a.agres + 58 * hambre + 22 * g + rnd(0, 14), () => pelea(a, F.by, 'comida')]);
     const m = a.sex === 'm' && G.find(b => b.sex === 'm'); if (m) { const f = grupo(a.kind).some(f => f.sex === 'h' && adulto(f) && !f.gest && f.celo <= 0 && !X.parientes(a, f)); C.push([(f ? rnd(8, 52) : rnd(0, 34)) * a.agres + 16 * g, () => pelea(a, m, f ? 'hembra' : 'mando')]); }
+    if (rabia(a) > .1) { const b = G[Math.random() * G.length | 0]; C.push([rnd(0, 60) * rabia(a), () => pelea(a, b, 'rabia')]); }
     if (g) { const b = G[Math.random() * G.length | 0]; C.push([rnd(0, 34 + 44 * g) * a.agres, () => pelea(a, b, 'sitio')]); }
   }
   function danar(v, d, de) { de.clava = .6; v.encoge = .45; v.n.salud = Math.max(0, v.n.salud - d); v.herida = Math.min(100, v.herida + d * 4); v.golpe = { h: 14, de: de.name }; v.n.animo = Math.max(0, v.n.animo - d * .6); squeak(v, .9); for (let i = 0; i < 5; i++) crumb(v.mouthW.clone().lerp(v.pos, .45).setY(v.pos.y + .5 * v.sw), v.genes.c === 'cc' ? 0xd8d0c4 : v.genes.a === 'aa' ? 0x2a2624 : 0x6d5a45); }
   function* pelea(a, b, motivo) {
-    const g = agobio(a.kind), P = { fase: 'amenaza', fin: false }; a.state = `Se encara con ${b.name}`; pose(a, { ears: 1, crouch: .15 }); a.rina = a.t + rnd(28, 70) / (1 + 1.4 * g); if (!(yield* go(a, () => vale(b) && !b.enRina ? b.pos : null, { run: true, stop: .3, con: b, max: 4 })) || !vale(b) || b.enRina) return;
+    const g = agobio(a.kind), P = { fase: 'amenaza', fin: false }; a.state = `Se encara con ${b.name}`; pose(a, { ears: 1, crouch: .15 }); a.rina = a.t + rnd(28, 70) / (1 + 1.4 * g + 1.5 * rabia(a)); if (!(yield* go(a, () => vale(b) && !b.enRina ? b.pos : null, { run: true, stop: .3, con: b, max: 4 })) || !vale(b) || b.enRina) return;
     let l = null, w = null, d = 0; const n = b.name; a.enRina = b.enRina = P; b.rina = b.t + rnd(28, 60) / (1 + 1.4 * g);
     try {
       interrupt(b, aguanta(b, a, P)); squeak(a, 1); let t = rnd(1.2, 2.2); a.speed = 0; while (t > 0 && vale(b)) { const dt = yield; t -= dt; a.state = `Amenaza a ${n}`; face(a, b.pos.x, b.pos.z, dt); pose(a, { rear: .85, ears: 1, chew: .4, lookPitch: .2 }); }
       const p = (() => { const x = fuerza(a), y = fuerza(b); return x / (x + y); })(); if (!vale(b)) return;
-      if (Math.random() < clamp(Math.abs(p - .5) * 3 + .18 - .25 * g - (motivo === 'comida' ? .15 : 0), .05, .8)) { l = p < .5 ? a : b; }
-      else { P.fase = 'lucha'; anota(a.kind, `¡${a.name} y ${n} se pelean ${{ comida: 'por la comida', hembra: 'por una hembra', mando: 'por ver quién manda', sitio: 'por falta de espacio' }[motivo]}!`); const D = new Map([[a, 0], [b, 0]]);
-        for (let k = 2 + Math.round(rnd(0, 2) + g); k > 0 && vale(b); k--) { t = rnd(.8, 1.4); while (t > 0 && vale(b)) { const dt = yield; t -= dt; a.state = `Pelea con ${n}`; lucha(a, b, dt, 0); } const v = Math.random() < p ? b : a, u = v === a ? b : a, q = rnd(3, 7.5) * (.8 + .5 * g) * clamp((u.sw / v.sw) ** 1.5, .5, 2); if (!vale(b)) break; danar(v, q, u); D.set(v, D.get(v) + q / v.n.salud); if (v.n.salud < 22) break; }
+      if (Math.random() < clamp(Math.abs(p - .5) * 3 + .18 - .25 * g - (motivo === 'comida' ? .15 : 0), .05, .8) * (1 - Math.max(rabia(a), rabia(b)))) { l = p < .5 ? a : b; }
+      else { P.fase = 'lucha'; anota(a.kind, `¡${a.name} y ${n} se pelean ${{ comida: 'por la comida', hembra: 'por una hembra', mando: 'por ver quién manda', sitio: 'por falta de espacio', rabia: 'en un ataque de rabia' }[motivo]}!`); const D = new Map([[a, 0], [b, 0]]);
+        for (let k = 2 + Math.round(rnd(0, 2) + g + 5 * Math.max(rabia(a), rabia(b))); k > 0 && vale(b); k--) { t = rnd(.8, 1.4); while (t > 0 && vale(b)) { const dt = yield; t -= dt; a.state = `Pelea con ${n}`; lucha(a, b, dt, 0); } const v = Math.random() < p ? b : a, u = v === a ? b : a, q = rnd(3, 7.5) * (.8 + .5 * g) * clamp((u.sw / v.sw) ** 1.5, .5, 2); if (!vale(b)) break; danar(v, q, u); D.set(v, D.get(v) + q / v.n.salud); if (v.n.salud < (rabia(u) > .3 ? 1 : 22)) break; }
         l = D.get(a) > D.get(b) ? a : b; d = 1; }
       w = l === a ? b : a;
     } finally { P.fin = true; a.enRina = b.enRina = null; a.speed = 0; }
@@ -75,5 +77,5 @@ export function crearVida(X) {
   function* gana(w, l) { w.state = `Persigue a ${l.name}`; pose(w, { ears: 1 }); yield* go(w, () => l.muerta || l.free ? null : l.pos, { run: true, stop: .5, con: l, max: 1.3 }); w.speed = 0; w.state = `Se ha impuesto a ${l.name}`; pose(w, { rear: .5, ears: .8, sniff: .6 }); yield* wait(1.6); }
   function* velar(a, m) { a.velo.add(m.id); a.state = `Se acerca a ${m.name}`; pose(a, { sniff: 1 }); if (!(yield* go(a, () => m.group.parent && !m.hunde ? m.pos : null, { stop: .4, con: m, max: 7 }))) return; a.state = `Olfatea a ${m.name}, que ya no se mueve`; let t = rnd(2.5, 4.5); while (t > 0) { const dt = yield; t -= dt; face(a, m.pos.x, m.pos.z, dt); pose(a, { sniff: 1, down: .5, ears: -.2, fold: .3 }); } if (m.kind === a.kind) a.n.animo = Math.max(0, a.n.animo - 7); }
   const restaura = d => { for (const m of d || []) { const a = spawn({ ...m, id: 'm' + Math.random(), edad: 90 }); a.w = m.w || a.w; cuerpo(a, 0); a.fat0 = m.fat; morir(a, '', true); Object.assign(a, { horas: m.horas, lado: m.lado, roll: 1 }); } }, difuntos = () => muertos.filter(a => !a.refugio).map(a => ({ kind: a.kind, sex: a.sex, name: a.name, genes: a.genes, bio: a.bio, gh: a.gh, w: a.w, fat: a.fat0 ?? a.fat, x: a.pos.x, z: a.pos.z, yaw: a.yaw, horas: +a.horas.toFixed(1), lado: a.lado }));
-  return { olvida, restaura, difuntos, muertos, cronica, agobio, grupo, nace, guarda, cuerpo, aspecto, revisa, cadaveres, llegadas, pareja, opciones, pelea, morir, danar };
+  return { retira, olvida, restaura, difuntos, muertos, cronica, agobio, grupo, nace, guarda, cuerpo, aspecto, revisa, cadaveres, llegadas, pareja, opciones, pelea, morir, danar };
 }

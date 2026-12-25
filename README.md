@@ -36,6 +36,18 @@ Se suelta de cría (6 cm), joven (17 cm) o adulta (31 cm). Crece mudando la piel
 
 Una jeringuilla con tres dosis: leve (×1,35), fuerte (×1,9) y extra fuerte (×2,7). El animal crece en unos 40 segundos a velocidad 1×, y las crías además maduran. Las dosis se acumulan hasta el máximo que cabe en el terrario. Los gigantes pasan más hambre mientras crecen, envejecen antes y ya no caben en su refugio.
 
+También se puede pinchar a hormigas y escolopendras, que crecen todavía más. Todos los gigantes se vuelven locos, y cuanto mayor es la dosis, peor (`bestias.js`):
+
+- **Ratas y ratones:** cazan a los más pequeños, los sacuden en la boca y los devoran, aunque sean de su especie. Pelean a muerte, se muerden la cola, se golpean contra la pared y sufren convulsiones.
+- **Hormigas:** cazan solas, despedazan y se llevan los pedazos. Una reina hormonada pone huevos de los que nacen obreras gigantes.
+- **Escolopendras:** no se esconden ni se sacian, matan a cualquiera y se muerden a sí mismas.
+
+Los cadáveres gigantes atraen más moscas y larvas y tardan algo más en deshacerse. Las hormigas gigantes y las escolopendras se secan, crían moho, pierden las patas y quedan en caparazón.
+
+## Tiempo
+
+Un día dura 3 minutos a velocidad 1× (`DIA` en `main.js`). Crecer, el embarazo, la vejez y la descomposición siguen el calendario; el hambre, la sed y el sueño van con el movimiento de los animales, para que les dé tiempo a comer y descansar.
+
 ## Mordiscos
 
 Cada bocado se resta de la comida de verdad: queda el hueco con la pulpa, que se oscurece al aire. Las hormigas se llevan el trozo que arrancan. Está en `mordiscos.js`.

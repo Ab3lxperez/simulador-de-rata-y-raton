@@ -10,3 +10,9 @@ Novedades de la 1.1:
 - Jaula con cuatro veces más superficie.
 - Las escolopendras cazan también de día.
 - 1.1.1: corregidos los destellos de comida al morder.
+
+Novedades de la 1.2.0:
+- Los días duran 3 minutos.
+- La hormona también sirve para hormigas y escolopendras, y todos los gigantes se vuelven locos.
+- Descomposición de los gigantes, con hormigas y escolopendras incluidas.
+- Corregido: hormigas y escolopendras no podían salir de la zona central de la jaula grande.

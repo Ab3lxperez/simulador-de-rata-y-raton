@@ -4,7 +4,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.Mat
 export const HORMONA = { id: 'hormona', name: 'Hormona', n: 1, note: 'Hormona de crecimiento. Elige la dosis y pincha a un animal.' };
 // x: por cuánto multiplica el tamaño; bio: cuánto adelanta la madurez de una cría
 export const DOSIS = { leve: { x: 1.35, bio: .3, color: 0x7fd8a0, nombre: 'una dosis leve' }, fuerte: { x: 1.9, bio: .7, color: 0xf0b429, nombre: 'una dosis fuerte' }, extra: { x: 2.7, bio: 1, color: 0xe2413a, nombre: 'una dosis extra fuerte' } };
-const DURA = .6, TOPE = 3.4;                           // horas del terrario que dura el estirón (36 s a velocidad 1); TOPE: lo máximo que cabe en el terrario
+const DURA = 1.62, TOPE = 3.4;                         // horas vitales que dura el estirón (36 s a velocidad 1); TOPE: lo máximo que cabe en el terrario
 
 // aguja hacia -Y con la punta en el origen; mide 1 de largo
 function jeringa(color) {
@@ -18,7 +18,7 @@ function jeringa(color) {
 }
 
 export function crearHormona(X) {
-  const { scene, list, Fis, nido, adulto, crecer, interrupt, pose, wait, go, squeak, log, W, store } = X, J = [], d = V(), p = V(), q = new THREE.Quaternion();
+  const { horm, esco, scene, list, Fis, nido, adulto, crecer, interrupt, pose, wait, go, squeak, log, W, store } = X, J = [], d = V(), p = V(), q = new THREE.Quaternion();
   const LIM = { rata: 1.32, raton: .74 }, cabe = (a, sw = a.sw) => sw <= LIM[a.kind];                // por encima de esto no entra en su refugio ni en la rueda
   const refugio = a => { const z = Fis.zona(a.pos.x, a.pos.z); return z || (a.free ? 'nido' : ''); }, creciendo = a => a.gh < a.ghMeta - .002 || a.madurar > 0;
 
@@ -28,11 +28,16 @@ export function crearHormona(X) {
   }
   function* fuera(a) { const z = Fis.zona(a.pos.x, a.pos.z), w = W.wheel.position; a.state = cabe(a) ? 'Sale del refugio' : 'Ya no cabe en el refugio'; pose(a, { sniff: 1 }); a.saliendo = true; try { yield* go(a, z === 'rueda' ? { x: w.x + .1, z: w.z + 1.6 } : W.homes[z === 'maceta' ? 'raton' : z === 'tronco' ? 'rata' : a.kind].door, { stop: .3, ghost: true, max: 7 }); } finally { a.saliendo = false; a.casa = null; a.free = false; } }
 
+  // hormigas y escolopendras: se envuelven para que la jeringuilla las trate como a un animal
+  const envuelve = b => ({ bicho: b, name: b.reina ? 'La reina' : b.largo ? 'La escolopendra' : 'La hormiga', get group() { return { parent: !b.muerta && !b.fuera }; }, get muerta() { return b.muerta; }, get yaw() { return b.yaw; }, get sw() { return b.largo ? b.an * 2.2 : b.L * .8; }, get jer() { return b.jer; }, set jer(v) { b.jer = v; },
+    get esf() { const p = b.largo ? b.P[7] : b.pos, r = b.largo ? b.an * .5 : b.L * .12; return [0, { wx: p.x, wy: p.y + (b.largo ? 0 : b.L * .2), wz: p.z, r }]; } });
   function inyecta(a, k) {
+    if (!a.kind) { if (a.jer) return; const D = DOSIS[k], w = envuelve(a), g = jeringa(D.color); if (!(a.largo ? esco : horm).admite(a)) return log(`${w.name} ya no puede crecer más.`); g.scale.setScalar(1e-3); scene.add(g); J.push(a.jer = { a: w, g, D, k, t: 0, dado: false }); return log(`${w.name} recibe ${D.nombre} de hormona de crecimiento.`); }
     if (a.jer) return; const D = DOSIS[k], tope = TOPE / (a.s * a.gmax); if (a.ghMeta >= tope - .01 && a.bio >= 1) return log(`${a.name} ya no puede crecer más: no cabría en el terrario.`);
     const g = jeringa(D.color); g.scale.setScalar(1e-3); scene.add(g); J.push(a.jer = { a, g, D, k, t: 0, dado: false }); if (!nido(a)) { a.libreAntes = !!refugio(a); interrupt(a, pinchazo(a)); a.act.es = a.act.ho = a.act.fl = 1; } log(`${a.name} recibe ${D.nombre} de hormona de crecimiento.`);
   }
-  function efecto({ a, D }) {
+  function efecto({ a, D, k }) {
+    if (a.bicho) { (a.bicho.largo ? esco : horm).dosifica(a.bicho, k); return store(); }
     a.ghMeta = Math.min(a.ghMeta * D.x, TOPE / (a.s * a.gmax)); a.ghV = Math.log(a.ghMeta / a.gh) / DURA; if (a.bio < 1) { a.madurar = Math.min(1 - a.bio, (a.madurar || 0) + D.bio); a.madV = a.madurar / DURA; }
     a.dosis = (a.dosis || 0) + 1; a.n.animo = Math.max(0, a.n.animo - 8); store();
   }
@@ -44,9 +49,9 @@ export function crearHormona(X) {
   }
   // h: horas del terrario transcurridas
   function paso(a, h) {
-    if (!creciendo(a)) return; const n = a.n, f = n.comida < 8 ? .4 : 1; n.comida = Math.max(0, n.comida - 38 * h * f); n.agua = Math.max(0, n.agua - 16 * h * f);
+    if (!creciendo(a)) return; const n = a.n, f = n.comida < 8 ? .4 : 1; n.comida = Math.max(0, n.comida - 14 * h * f); n.agua = Math.max(0, n.agua - 6 * h * f);
     if (a.madurar > 0) { const b = Math.min(a.madurar, a.madV * h * f); a.madurar -= b; a.age += b * 60; a.bio = Math.min(1, a.bio + b); if (a.bio >= 1) { a.madurar = 0; X.refrescar(); } }
-    if (a.gh < a.ghMeta && !nido(a)) { const lat = 1 + .85 * Math.sin((a.ghF = (a.ghF || 0) + h) * 62), g = Math.min(a.ghMeta, a.gh * Math.exp(Math.max(.05, a.ghV || 1) * h * f * lat)), z = refugio(a);
+    if (a.gh < a.ghMeta && !nido(a)) { const lat = 1 + .85 * Math.sin((a.ghF = (a.ghF || 0) + h) * 23), g = Math.min(a.ghMeta, a.gh * Math.exp(Math.max(.05, a.ghV || 1) * h * f * lat)), z = refugio(a);
       if (z && !cabe(a, a.sw * g / a.gh * 1.02)) { if (!a.saliendo && !a.jer && !a.act?.sale) { const c = fuera(a); c.sale = c.es = c.ho = c.fl = 1; interrupt(a, c); } }                 // antes de quedarse atrapado, sale
       else { a.gh = g; if (g >= a.ghMeta - .002) { a.gh = a.ghMeta; log(`${a.name} ha dejado de crecer: ${tam(a)}.`); store(); } } }
     crecer(a);
