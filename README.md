@@ -6,7 +6,7 @@ Simulador de vida en 3D de una rata y un ratón que conviven en un terrario. Se 
 
 ## Terrario
 
-Mide 16,8 × 11,2 unidades (una unidad son unos 11 cm). El tamaño es `HALF` y las piedras `PIEDRAS`, en `web/mundo.js`; al cambiarlo hay que ajustar también los topes de posición de `main.js`, `hormigas.js`, `escolopendra.js`, `hormona.js` y `mordiscos.js`.
+Mide 33,6 × 22,4 unidades (una unidad son unos 11 cm). El tamaño es `HALF`, las piedras `PIEDRAS` y el sitio de cada cosa `SITIO`, en `web/mundo.js`; al cambiarlo hay que ajustar también los topes de posición de `main.js`, `hormigas.js`, `escolopendra.js` y `restos.js`.
 
 ## Cámara
 
