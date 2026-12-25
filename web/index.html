@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><title>Rata y ratón</title>
-<meta name="claude:search" content="Simulador de vida en 3D de una rata y un ratón que conviven en un terrario de madera con serrín. Se les echa comida (queso, manzana, nuez, pipas, pienso, arándanos), se les acaricia y se vigilan su hambre, sed, energía y salud mientras comen, beben, duermen, se asean y corren en la rueda. Mascota virtual tipo tamagotchi con pelaje realista.">
+<meta name="claude:search" content="Simulador de vida en 3D de una rata y un ratón que conviven en un terrario de madera con serrín. Forman parejas, tienen crías que heredan el pelaje y crecen. Se les echa comida (queso, manzana, nuez, pipas, pienso, arándanos), se les acaricia y se vigilan su hambre, sed, energía y salud mientras comen, beben, duermen, se asean y corren en la rueda. Mascota virtual tipo tamagotchi con pelaje realista.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zilla+Slab:wght@400;500;700&display=swap">
 <style>
@@ -15,6 +15,7 @@ button:focus-visible{outline:3px solid var(--straw);outline-offset:2px}
 .ficha header{display:flex;justify-content:space-between;align-items:center}h2{margin:0;font-size:25px;line-height:1.05}
 .seguir,#todo{padding:0 12px;color:var(--straw);font-weight:500}.seguir{margin-right:-12px}[aria-pressed=true].seguir{color:var(--bg);background:var(--straw)}
 .estado{margin:0;font-weight:500;min-height:1.35em}.datos{margin:0 0 8px;font-size:14px;color:var(--soft)}
+.fam{display:flex;gap:2px;overflow-x:auto;margin:-6px -10px 0;scrollbar-width:none}.fam button{flex:none;padding:0 10px;color:var(--soft);font-size:15px}.fam [aria-pressed=true]{color:var(--ink);font-weight:700;box-shadow:inset 0 -3px var(--straw);border-radius:0}.mas{display:none;color:var(--straw);padding:0 8px;margin-left:auto}.adoptar{display:block;width:100%;margin-top:10px;background:#5b432e;font-weight:500}
 .barras{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;font-size:14px}.b i{display:block;height:6px;border-radius:3px;background:#5b432e;overflow:hidden}.b u{display:block;height:100%;background:var(--straw);transition:width .3s}.baja u{background:var(--red)}.baja span{color:#ffab9b}
 #reloj{top:14px;right:14px;padding:8px 10px 8px 16px;border-radius:10px;display:flex;align-items:center;gap:10px}#reloj strong{font-size:25px;font-variant-numeric:tabular-nums}
 #ritmo{display:flex}#ritmo button,#sonido,#detalle{padding:0 10px;min-width:44px;font-weight:500}#ritmo [aria-pressed=true],#sonido[aria-pressed=true],#detalle[aria-pressed=true]{background:var(--straw);color:var(--bg)}
@@ -25,15 +26,15 @@ footer{left:0;right:0;bottom:0;padding:8px 14px 12px}#pista{margin:0 0 4px;text-
 #fantasma{position:fixed;left:0;top:0;width:72px;pointer-events:none;z-index:9}
 #carga{position:fixed;inset:0;background:var(--bg);display:grid;place-content:center;gap:14px;text-align:center;padding:24px;z-index:10}#carga h1{margin:0;font-size:44px;line-height:1.05}#carga div{height:8px;border-radius:4px;background:#5b432e;overflow:hidden}#barra{display:block;height:100%;width:0;background:var(--straw)}
 body:not(.lista) :is(.ficha,#reloj,footer){visibility:hidden}
-@media(max-width:900px){.ficha{top:66px;width:calc(50% - 12px);padding:6px 10px 10px}#f-rata{left:8px}#f-raton{left:auto;right:8px}h2{font-size:20px}.datos{font-size:13px;margin-bottom:4px}.barras{gap:3px 10px;font-size:13px}.seguir{margin-right:-8px;padding:0 8px}
+@media(max-width:900px){.mas{display:block}.ficha:not(.abierta) .panel{display:none}.ficha header{margin:-4px 0}.seguir,.mas{font-size:15px}.ficha{top:66px;width:calc(50% - 12px);padding:6px 10px 10px}#f-rata{left:8px}#f-raton{left:auto;right:8px}h2{font-size:20px}.datos{font-size:13px;margin-bottom:4px}.barras{gap:3px 10px;font-size:13px}.seguir{margin-right:-8px;padding:0 8px}
 #reloj{top:8px;left:8px;right:8px;padding:2px 6px 2px 12px;justify-content:space-between;gap:2px}#reloj strong{font-size:21px}#reloj button{padding:0 7px!important;min-width:36px!important;font-size:15px}#fase{display:none}#todo{top:auto;bottom:160px;right:8px}#bandeja{justify-content:flex-start}#bandeja button{width:84px}#bandeja img{width:56px;height:56px}footer{padding:6px 8px 8px}}
 @media(max-height:520px){.datos,.barras{display:none}.ficha{padding-bottom:6px}#bandeja img{width:44px;height:44px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
 </head><body>
 <canvas id="vista" aria-label="Terrario en 3D con la rata y el ratón"></canvas>
-<section class="ficha" id="f-rata"><header><h2>Rata</h2><button type="button" class="seguir" aria-pressed="false">Seguir</button></header><p class="estado"></p><p class="datos"></p><div class="barras"></div></section>
-<section class="ficha" id="f-raton"><header><h2>Ratón</h2><button type="button" class="seguir" aria-pressed="false">Seguir</button></header><p class="estado"></p><p class="datos"></p><div class="barras"></div></section>
+<section class="ficha" id="f-rata"><div class="fam" role="group" aria-label="Ratas"></div><header><h2>Rata</h2><button type="button" class="mas" aria-expanded="false">Datos</button><button type="button" class="seguir" aria-pressed="false">Seguir</button></header><p class="estado"></p><div class="panel"><p class="datos"></p><div class="barras"></div><button type="button" class="adoptar" hidden>Dar en adopción</button></div></section>
+<section class="ficha" id="f-raton"><div class="fam" role="group" aria-label="Ratones"></div><header><h2>Ratón</h2><button type="button" class="mas" aria-expanded="false">Datos</button><button type="button" class="seguir" aria-pressed="false">Seguir</button></header><p class="estado"></p><div class="panel"><p class="datos"></p><div class="barras"></div><button type="button" class="adoptar" hidden>Dar en adopción</button></div></section>
 <section id="reloj"><span><strong id="hora">19:30</strong> <span id="fase"></span></span><span id="ritmo" role="group" aria-label="Velocidad del tiempo"><button type="button" data-v="0">Pausa</button><button type="button" data-v="1">1×</button><button type="button" data-v="4">4×</button><button type="button" data-v="12">12×</button></span><button type="button" id="detalle" aria-pressed="true" title="Detalle alto: pelo hebra a hebra y efecto de cámara">Detalle</button><button type="button" id="sonido" aria-pressed="false">Sonido</button></section>
 <button type="button" id="todo" hidden>Ver todo el terrario</button>
 <footer><p id="pista" aria-live="polite">Elige un alimento o arrástralo al terrario. Toca un animal para acariciarlo.</p><div id="bandeja" role="group" aria-label="Alimentos"></div></footer>

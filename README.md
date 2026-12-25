@@ -4,6 +4,10 @@ Simulador de vida en 3D de una rata y un ratón que conviven en un terrario. Se 
 
 ![Render en Blender](blender/render_blender.png)
 
+## Familia
+
+Hay una pareja de ratas (Lola y Bruno) y otra de ratones (Nina y Milo). Si están bien alimentados se cortejan, la gestación dura un día del terrario y nacen de una a cuatro crías sin pelo y con los ojos cerrados. La madre las amamanta en el nido; en unos cuatro días son adultas. El pelaje se hereda con dos genes recesivos (negro y albino) más el tono y la calidez. Caben seis individuos por especie y las crías adultas se pueden dar en adopción. Todo está en `web/familia.js` y `web/main.js`.
+
 ## Abrirlo
 
 La página carga modelos y texturas, así que necesita un servidor local (no funciona con doble clic) y conexión para descargar three.js:

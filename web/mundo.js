@@ -20,6 +20,9 @@ export function buildWorld(scene, renderer, T, low) {
   const floor = mesh(fg, M({ map: bed, bumpMap: bed, bumpScale: 5, roughness: .95, color: 0xcfc0ae })); floor.castShadow = false; scene.add(floor);
   // virutas: tiras curvadas instanciadas
   const cg = new THREE.PlaneGeometry(.17, .05, 8, 1); { const p = cg.attributes.position; for (let i = 0; i < p.count; i++) { const a = p.getX(i) * 17; p.setXYZ(i, Math.sin(a) * .055, (1 - Math.cos(a)) * .042, p.getY(i) * (1 - Math.abs(p.getX(i)) * 5) + p.getX(i) * .25); } const q = cg.attributes.normal; for (let i = 0; i < q.count; i++) q.setXYZ(i, -p.getX(i) * 5, 1, 0).needsUpdate = true; }
+  // hebras de heno y polvo en suspensión
+  { const g = new THREE.CylinderGeometry(.0035, .0045, 1, 5).rotateZ(Math.PI / 2), nH = low ? 250 : 620, hay = new THREE.InstancedMesh(g, M({ roughness: .8 }), nH), q = new THREE.Object3D(), cc = new THREE.Color(); for (let i = 0; i < nH; i++) { const esq = Math.random() < .6; q.position.set(esq ? 3.9 + rnd(-1.5, 1.5) : rnd(-5.7, 5.7), rnd(.0, .035), esq ? -2.4 + rnd(-1.4, 1.4) : rnd(-3.7, 3.7)); q.rotation.set(0, rnd(0, 6.28), rnd(-.05, .05)); q.scale.set(rnd(.3, 1.0), 1, 1); q.updateMatrix(); hay.setMatrixAt(i, q.matrix); hay.setColorAt(i, cc.setHSL(rnd(.10, .14), rnd(.35, .55), rnd(.40, .62))); } hay.receiveShadow = hay.castShadow = true; scene.add(hay); }
+  const nP = 170, pp0 = new Float32Array(nP * 3).map((_, i) => i % 3 === 1 ? rnd(.3, 4) : i % 3 ? rnd(-4, 4) : rnd(-6, 6)), pg = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pp0, 3)), polvo = new THREE.Points(pg, new THREE.PointsMaterial({ size: .017, color: 0xfff0d0, transparent: true, opacity: .4, depthWrite: false })); polvo.frustumCulled = false; scene.add(polvo);
   const nC = low ? 1800 : 5200, chipM = M({ map: bed, roughness: .85, side: THREE.DoubleSide }), chips = new THREE.InstancedMesh(cg, chipM, nC), d = new THREE.Object3D(), col = new THREE.Color();
   for (let i = 0; i < nC; i++) { let x = rnd(-1, 1), z = rnd(-1, 1); if (i % 2) { const k = Math.pow(Math.random(), .25); Math.random() < .5 ? x = Math.sign(x) * k : z = Math.sign(z) * k; } const e = Math.max(Math.abs(x), Math.abs(z));
     d.position.set(x * (HALF.x - .06), -.015 + .2 * Math.pow(Math.max(0, e - .84) / .16, 2), z * (HALF.z - .06)); d.rotation.set(rnd(-.35, .35), rnd(0, 6.28), rnd(-.35, .35)); d.scale.setScalar(rnd(.45, 1.15)); d.updateMatrix(); chips.setMatrixAt(i, d.matrix); chips.setColorAt(i, col.setHSL(rnd(.085, .105), rnd(.35, .5), rnd(.66, .84))); }
@@ -62,7 +65,8 @@ export function buildWorld(scene, renderer, T, low) {
   stone(.4, -3.1, .55, 0x77736c); stone(1.15, -3.35, .32, 0x8a7f70); stone(-1.0, -3.4, .24, 0x67655f);
   const curve = new THREE.CatmullRomCurve3([[-1.9, .1, -3.6], [-1.2, .5, -3.75], [-.2, .85, -3.7], [1.0, 1.5, -3.8], [2.0, 2.3, -3.75]].map(p => new THREE.Vector3(...p))); const br = wood(1, 6); br.color.set(0x9a7a5c); scene.add(mesh(new THREE.TubeGeometry(curve, 60, .11, 12), br));
 
-  return { sun, hemi, lamp, floor, obstacles, water, wheel, spin, wheelR: WR, bowl: { x: -4.1, z: 2.2 },
+  return { pot, polvo(t, day) { for (let i = 0; i < nP; i++) { const j = i * 3; pp0[j] += Math.sin(t * .3 + i) * .0012; pp0[j + 1] += Math.cos(t * .23 + i * 1.7) * .0010; pp0[j + 2] += Math.sin(t * .19 + i * 2.3) * .0010; } pg.attributes.position.needsUpdate = true; polvo.material.opacity = .08 + .34 * day; },
+    sun, hemi, lamp, floor, obstacles, water, wheel, spin, wheelR: WR, bowl: { x: -4.1, z: 2.2 },
     homes: { rata: { x: 3.9, z: -2.45, yaw: .3, door: { x: 3.9, z: -.3 } }, raton: { x: 4.36, z: 1.69, y: .13, yaw: -.87, door: { x: 3.45, z: 2.45 } } },
     sky(h) { // hora 0-24
       const day = THREE.MathUtils.smoothstep(Math.sin((h - 6) / 24 * 6.2832), -.18, .35), gold = Math.max(0, 1 - Math.abs(Math.sin((h - 6) / 24 * 6.2832)) * 3) * day, a = (h - 6) / 12 * Math.PI, k = day > .25 ? .35 + .65 * Math.cos(a) : .5;

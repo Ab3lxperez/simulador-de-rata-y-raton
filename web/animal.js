@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { makeMaterials } from './pelaje.js';
 import { buildStrands } from './hebras.js';
 import { buildLids } from './ojos.js';
+import { clone } from 'three/addons/utils/SkeletonUtils.js';
+const strandCache = {};
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
 const E = new THREE.Euler(), clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, UP = V(0, 1, 0);
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -12,7 +14,8 @@ export class Animal {
   constructor(gltf, S, look, tex) {
     this.S = S; this.s = S.scale; this.group = new THREE.Group();
     this.mat = makeMaterials(tex, S, look); this.U = this.mat.U;
-    const root = gltf.scene; this.group.add(root); this.bones = {}; this.pick = []; this.m = {};
+    this.g = 1; this.fur = 1; const root = clone(gltf.scene);                 // la geometría se comparte entre individuos
+     this.group.add(root); this.bones = {}; this.pick = []; this.m = {};
     root.traverse(o => {
       if (o.isBone) this.bones[o.name] = o;
       if (!o.isSkinnedMesh) return;
@@ -20,7 +23,7 @@ export class Animal {
       o.castShadow = ['piel', 'cola', 'oreja'].includes(kind); o.receiveShadow = kind !== 'ojo';
       if (kind === 'piel') this.pick.push(o);
       if (kind === 'pelo') { const g = new THREE.InstancedBufferGeometry(); g.index = o.geometry.index; Object.assign(g.attributes, o.geometry.attributes); g.instanceCount = 24; o.geometry = g; this.furGeo = g; }
-      if (kind === 'cola') { const uv = o.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * S.tailRep); }
+      if (kind === 'cola' && !o.geometry.userData.rep) { o.geometry.userData.rep = 1; const uv = o.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * S.tailRep); }
     });
     // glTF trae los huesos girados -90° en X: se rebasa todo a rotación identidad y se recalculan las inversas
     for (const b of Object.values(this.bones)) { if (b.name !== 'hips') b.position.set(b.position.x, b.position.z, -b.position.y); b.quaternion.identity(); }
@@ -41,15 +44,24 @@ export class Animal {
   }
   // hebras reales (detalle alto): sustituyen a los pelos de guarda; las capas quedan como subpelo
   setStrands(total) {
-    if (total && !this.hebras) { const f = this.m.pelo, h = new THREE.SkinnedMesh(buildStrands(this.m, this.S, total), this.mat.hebra); h.bind(f.skeleton, f.bindMatrix); h.frustumCulled = false; h.receiveShadow = true; f.parent.add(h); this.hebras = h; }
-    if (this.hebras) this.hebras.visible = !!total; this.m.guarda.visible = !total; this.U.uLen.value = this.S.fur * this.s * (total ? .80 : 1);
-    if (this.hebras) this.hebras.geometry.userData.on = !!total;
+    if (total && !this.hebras) { const f = this.m.pelo, h = new THREE.SkinnedMesh(this.strands(total), this.mat.hebra); h.bind(f.skeleton, f.bindMatrix); h.frustumCulled = false; h.receiveShadow = true; f.parent.add(h); this.hebras = h; }
+    this.alto = !!total; if (this.hebras) this.hebras.visible = this.alto; this.m.guarda.visible = !total;
   }
-  lod(dist, frac) { const h = this.hebras; if (!h?.visible) return; const k = clamp(1.15 - (dist / this.s - 4) / 16, .22, 1) * frac; h.geometry.instanceCount = h.geometry.userData.total * k | 0; this.U.uWid.value = .0015 * this.s / Math.sqrt(k); }
+  strands(total) { const k = this.S.scale, b = strandCache[k] ||= buildStrands(this.m, this.S, total), g = new THREE.InstancedBufferGeometry(); g.index = b.index; Object.assign(g.attributes, b.attributes); g.instanceCount = b.instanceCount; g.userData = { total: b.userData.total }; return g; }
+  get sw() { return this.s * this.g; }
+  // crecimiento: tamaño, proporciones de cría (cabeza grande, orejas pequeñas) y aparición del pelo
+  grow(g, bio) {
+    this.g = g; this.group.scale.setScalar(g); const niño = 1 - clamp(bio / .8, 0, 1), hs = 1 + .38 * niño; this.hs = hs; this.bones.head.scale.setScalar(hs); this.fur = THREE.MathUtils.smoothstep(bio, .05, .26);
+    const e = .35 + .65 * THREE.MathUtils.smoothstep(bio, .04, .4); this.bones.earL.scale.setScalar(e); this.bones.earR.scale.setScalar(e);
+    const on = this.fur > .02; this.m.pelo.visible = on; this.m.guarda.visible = on && !this.alto; if (this.hebras) this.hebras.visible = on && this.alto; this.m.bigote.visible = bio > .12;
+    this.U.uPelaje.value = this.fur; this.U.uLen.value = this.S.fur * this.s * (this.alto ? .80 : 1) * this.fur * (1 + .35 * niño); this.ojosCerrados = bio < .24; this.lids.skin.color.set(this.S.look.lid).lerp(new THREE.Color(0xe3a99c), 1 - this.fur * .8);
+  }
+  coat(g) { const al = g.c === 'cc', ne = !al && g.a === 'aa'; this.U.uCapa.value.set(+ne, +al, g.tono, g.calor); this.U.uBelly.value.set(al ? 0xf0e8de : ne ? 0x35312f : this.S.look.belly); if (!al && !ne) this.U.uBelly.value.multiplyScalar(.55 + .45 * g.tono); this.mat.oreja.color.set(this.S.look.ear); if (ne) this.mat.oreja.color.multiplyScalar(.55); if (ne) this.mat.cola.color.set(0x9a8880); }
+  lod(dist, frac) { const h = this.hebras; if (!h?.visible) return; const k = clamp(1.15 - (dist / this.sw - 4) / 16, .12, 1) * frac; h.geometry.instanceCount = h.geometry.userData.total * k | 0; this.U.uWid.value = .0015 * this.sw / Math.sqrt(k); }
   setShells(n) { this.furGeo.instanceCount = n; this.U.uShells.value = n; }
   place(x, z, yaw) { this.pos.set(x, 0, z); this.yaw = yaw; for (const l of this.legs) { this.toWorld(l.home, l.w); l.swing = 0; } const o = this.tail.map(n => this.toWorld(n.r0, V())); o.push(this.toWorld(this.tail.at(-1).r0.clone().add(V(0, 0, -this.seg)), V())); this.tp = o; this.tv = o.map(p => p.clone()); }
-  toWorld(p, out) { return out.copy(p).applyAxisAngle(UP, this.yaw).add(this.pos); }
-  toModel(p, out) { return out.copy(p).sub(this.pos).applyAxisAngle(UP, -this.yaw); }
+  toWorld(p, out) { return out.copy(p).multiplyScalar(this.g).applyAxisAngle(UP, this.yaw).add(this.pos); }
+  toModel(p, out) { return out.copy(p).sub(this.pos).applyAxisAngle(UP, -this.yaw).divideScalar(this.g); }
   rot(n, x, y = 0, z = 0) { n.b.quaternion.setFromEuler(E.set(x, y, z, 'YXZ')); }
   fk(n) { if (n.par) { n.q.copy(n.par.q).multiply(n.b.quaternion); n.g.copy(n.b.position).applyQuaternion(n.par.q).add(n.par.g); } else { n.q.copy(n.b.quaternion); n.g.copy(n.b.position); } }
   ik(l, target, footQ, pole) {
@@ -62,22 +74,22 @@ export class Animal {
     l.F.b.quaternion.copy(qC.copy(l.L.q).invert()).multiply(footQ); this.fk(l.F);
   }
   update(dt, sunView) {
-    const { s, c, p } = this; this.t += dt; const t = this.t, v = this.speed, run = clamp((v / s - 2.2) / 2.5, 0, 1);
+    const { s, c, p } = this, sw = s * this.g; this.t += dt; const t = this.t, v = this.speed, run = clamp((v / sw - 2.2) / 2.5, 0, 1);
     for (const k in c) c[k] = damp(c[k], p[k], k === 'curl' ? 1.6 : k.startsWith('look') ? 6 : 5, dt);
     this.gallop = damp(this.gallop, run, 6, dt);
     // --- marcha
-    const freq = v < .02 ? 0 : clamp(1.7 + v / s * .85, 1.7, 6.2); this.phase = (this.phase + freq * dt) % 1; const duty = lerp(.64, .42, run);
+    const freq = v < .02 ? 0 : clamp(1.7 + v / sw * .85, 1.7, 7.5); this.phase = (this.phase + freq * dt) % 1; const duty = lerp(.64, .42, run);
     const up = Math.max(c.sit, c.rear, c.groom), fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
     for (const l of this.legs) {
       const ph = lerp(l.ph, l.k === 'leg' ? (l.x > 0 ? 0 : .10) : (l.x > 0 ? .48 : .60), run); l.w.addScaledVector(this.belt, dt);
       const home = this.toWorld(l.home, tA); home.y = 0; const u = (this.phase + ph) % 1, off = Math.hypot(home.x - l.w.x, home.z - l.w.z);
-      if (freq) { if (u >= duty) { if (!l.swing) { l.from.copy(l.w); l.swing = 1e-3; } l.swing = (u - duty) / (1 - duty); } else if (l.swing) l.swing = 0; if (off > .8 * s && !l.swing) { l.from.copy(l.w); l.w.copy(home); } }
-      else if (l.swing) { l.swing += dt * 6; if (l.swing >= 1) l.swing = 0; } else if (off > .07 * s && !this.legs.some(o => o.swing)) { l.from.copy(l.w); l.swing = 1e-3; }
+      if (freq) { if (u >= duty) { if (!l.swing) { l.from.copy(l.w); l.swing = 1e-3; } l.swing = (u - duty) / (1 - duty); } else if (l.swing) l.swing = 0; if (off > .8 * sw && !l.swing) { l.from.copy(l.w); l.w.copy(home); } }
+      else if (l.swing) { l.swing += dt * 6; if (l.swing >= 1) l.swing = 0; } else if (off > .07 * sw && !this.legs.some(o => o.swing)) { l.from.copy(l.w); l.swing = 1e-3; }
       if (l.swing) { const lead = freq ? v * duty / freq * .5 : 0, e = l.swing * l.swing * (3 - 2 * l.swing); home.x += fx * lead; home.z += fz * lead; l.w.lerpVectors(l.from, home, e); if (l.swing > .97) l.w.copy(home); }
       l.lift = Math.sin(Math.PI * l.swing) * s * (.08 + .10 * run);
     }
     // --- tronco
-    const w = this.phase * Math.PI * 2, amp = clamp(v / s, 0, 1), br = Math.sin(t * (c.curl > .5 ? 5 : 11 + 6 * run)), S = Math.max(c.sit, c.groom * .92), g = this.gallop;
+    const w = this.phase * Math.PI * 2, amp = clamp(v / sw, 0, 1), br = Math.sin(t * (c.curl > .5 ? 5 : 11 + 6 * run)), S = Math.max(c.sit, c.groom * .92), g = this.gallop;
     const hip = this.hips; hip.b.position.copy(hip.rest);
     hip.b.position.y += s * (-.05 * S + .06 * c.rear - .10 * c.crouch - .13 * c.curl + .012 * Math.sin(2 * w) * amp + .05 * g * Math.sin(w + .6)); hip.b.position.z += s * (-.02 * S - .06 * c.rear);
     const sniff = c.sniff * Math.sin(t * 38) * .018, flex = g * Math.sin(w) * .22;
@@ -91,7 +103,7 @@ export class Animal {
     if (Math.random() < dt * .6) this.earT[Math.random() * 2 | 0] = (Math.random() - .5) * .7;
     ['L', 'R'].forEach((k, i) => { const n = this['ear' + k], x = i ? -1 : 1; this.rot(n, -.25 * c.ears - .55 * c.fold - .15 * run, damp(n.b.userData.y || 0, this.earT[i], 9, dt), -x * .35 * c.fold); n.b.userData.y = damp(n.b.userData.y || 0, this.earT[i], 9, dt); });
     for (const n of [hip, this.spine, this.chest, this.neck, this.head, this.jaw, this.earL, this.earR]) this.fk(n);
-    this.mouth.set(0, -.155 * s, .40 * s * (this.S.snout ?? 1)).applyQuaternion(this.head.q).add(this.head.g);
+    this.mouth.set(0, -.155 * s, .40 * s * (this.S.snout ?? 1)).multiplyScalar(this.hs || 1).applyQuaternion(this.head.q).add(this.head.g);
     // --- patas
     const lift = Math.max(S, c.rear);
     for (const l of this.legs) {
@@ -115,11 +127,15 @@ export class Animal {
     this.group.position.copy(this.pos); this.group.rotation.y = this.yaw;
     // --- uniforms
     this.nextBlink -= dt; if (this.nextBlink < 0) { this.nextBlink = 2 + Math.random() * 6; this.blinkT = 1; } this.blinkT = Math.max(0, this.blinkT - dt * 7);
-    const U = this.U; U.uBreath.value = br * (.7 + run * .6); U.uFat.value = this.fat; this.lids.set(Math.max(c.blink, Math.sin(this.blinkT * Math.PI), c.groom * .8)); U.uTime.value = t; U.uSun.value.copy(sunView);
+    // --- inercia del pelo y tensión muscular
+    const dv = clamp((v - (this.v0 || 0)) / dt / sw, -14, 14), dy = clamp(wrap(this.yaw - (this.y0 ?? this.yaw)) / dt, -9, 9), hy = this.hips.b.position.y / s, vy = clamp((hy - (this.h0 ?? hy)) / dt, -2, 2); this.v0 = v; this.y0 = this.yaw; this.h0 = hy;
+    const I = this.iner ||= { p: V(), v: V() }; tA.set(-dy * .045, -vy * .55 + .10 * amp * Math.sin(2 * w + 1), -dv * .030 - .05 * amp); for (const k of ['x', 'y', 'z']) { I.v[k] += ((tA[k] - I.p[k]) * 420 - I.v[k] * 17) * dt; I.p[k] = clamp(I.p[k] + I.v[k] * dt, -.45, .45); } this.U.uIner.value.copy(I.p);
+    const mu = i => { const l = this.legs[i]; return freq ? (l.swing ? -.25 : .5 + .5 * Math.sin(Math.PI * clamp(((this.phase + l.ph) % 1) / duty, 0, 1))) * (.55 + .6 * run) : .35 * lift; }; const mt = [mu(1), mu(3), mu(0), mu(2)], M4 = this.musc ||= [0, 0, 0, 0]; for (let i = 0; i < 4; i++) M4[i] = damp(M4[i], mt[i], 14, dt); this.U.uMusc.value.fromArray(M4);
+    const U = this.U; U.uBreath.value = br * (.7 + run * .6); U.uFat.value = this.fat; this.lids.set(Math.max(this.ojosCerrados ? 1 : 0, c.blink, Math.sin(this.blinkT * Math.PI), c.groom * .8)); U.uTime.value = t; U.uSun.value.copy(sunView);
     U.uWhisk.value = c.sniff * Math.sin(t * 45) * .8 + .25 * Math.sin(t * 3);
   }
   updateTail(dt) {
-    const { s, c, tp, tv, seg } = this, n = tp.length, t0 = this.tail[0]; this.fk(t0); this.toWorld(t0.g, tp[0]);
+    const { c, tp, tv } = this, s = this.sw, seg = this.seg * this.g, n = tp.length, t0 = this.tail[0]; this.fk(t0); this.toWorld(t0.g, tp[0]);
     const back = tA.set(0, 0, -1).applyAxisAngle(UP, this.yaw + this.c.curl * .9 + Math.sin(this.phase * 6.283) * .18 * clamp(this.speed, 0, 1)), g = 14 * dt * dt, sub = Math.min(1, dt * 60);
     for (let i = 1; i < n; i++) {
       const p = tp[i], o = tv[i], low = p.y < this.tailR(i) * 1.6, f = low ? .74 : .95; const vx = (p.x - o.x) * f, vy = (p.y - o.y) * .9, vz = (p.z - o.z) * f; o.copy(p); p.x += vx; p.y += vy - g; p.z += vz;
@@ -137,6 +153,6 @@ export class Animal {
       qA.setFromUnitVectors(rest, d); nd.b.quaternion.copy(qC.copy(nd.par.q).invert()).multiply(qA); this.fk(nd);
     }
   }
-  tailR(i) { return this.S.tail_r * this.s * Math.pow(1 - i / this.tp.length, .75) + .006; }
+  tailR(i) { return this.S.tail_r * this.sw * Math.pow(1 - i / this.tp.length, .75) + .006; }
 }
 const [tA, tB, tC, tD, tE, tF, tG, tH] = Array.from({ length: 8 }, () => V()), [qA, qB, qC, qE, qF, qI] = Array.from({ length: 6 }, Q);

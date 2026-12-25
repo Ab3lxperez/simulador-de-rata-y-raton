@@ -58,12 +58,12 @@ class Anatomy:
         d = smin(d, ell(p, (0,-.08,.42), (.335*b,.58,.29)), .12)
         d = smin(d, ell(p, (0,.26,.54), (.275,.40,.33)), .14)
         d = smin(d, cone(p, (0,.33,.60), hd(0,.66,.62), .255, .185*h), .12)
-        d = smin(d, ell(p, hd(0,.74,.635), (.17*h,.25*h,.178*h)), .10)
-        d = smin(d, cone(p, hd(0,.80,.61), hd(0,sn(1.03),.545), .135*h, .066*h), .07)
+        d = smin(d, ell(p, hd(0,.74,.635), (.162*h,.26*h,.182*h)), .10)
+        d = smin(d, cone(p, hd(0,.80,.61), hd(0,sn(1.03),.545), .124*h, .060*h), .085)
         for x in (1, -1):
-            d = smin(d, ell(p, hd(x*.062, sn(.96), .525), (.062*h,.105*h,.066*h)), .045)   # belfos
+            d = smin(d, ell(p, hd(x*.062, sn(.96), .525), (.054*h,.115*h,.060*h)), .055)   # belfos
             d = smin(d, ell(p, hd(x*.095, .70, .57), (.10*h,.16*h,.12*h)), .06)            # carrillos
-            d = smin(d, ell(p, hd(x*.105, .80, .735), (.055*h,.09*h,.05*h)), .05)          # arco de la ceja
+            d = smin(d, ell(p, hd(x*.100, .79, .722), (.046*h,.11*h,.046*h)), .06)          # arco de la ceja
         d = smin(d, cone(p, s.nose, hd(0, sn(1.05), .54), .038*h, .05*h), .03)
         d = smin(d, cone(p, (0,-.86,.42), (0,-1.06,.36), .20, s.S['tail_r']+.02), .10)        # raíz de la cola
         return d
@@ -265,7 +265,7 @@ def build(name):
     parts.append(mesh_obj(name+'_cola', V, F, WT, uv=UV, mat=M['cola'], scale=sc))
     for i in range(NT): A.J[f'tail{i}'] = tuple(axis(i/NT))
     # orejas: concha con grosor y borde enrollado
-    V = []; F = []; UV = []; WE = {'earL': [], 'earR': []}; ew, eh = S['ear']; NR, NA = 9, 28
+    V = []; F = []; UV = []; WE = {'earL': [], 'earR': []}; ew, eh = S['ear']; NR, NA = 13, 52
     for n_, x in (('L', 1), ('R', -1)):
         o = np.array(A.J['ear'+n_]); up = np.array([x*.55,-.22,.80]); up /= np.linalg.norm(up)
         out = np.array([x*.62,.70,-.10]); out -= up*(out@up); out /= np.linalg.norm(out); sd = np.cross(up, out)

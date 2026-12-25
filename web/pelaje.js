@@ -1,6 +1,6 @@
 // Materiales: pelaje por capas (shell fur), pelos de guarda, piel, cola, orejas y ojos.
 import * as THREE from 'three';
-import { irisShader, veinTexture } from './ojos.js';
+import { irisShader } from './ojos.js';
 
 // Volumen 3D repetible con "hebras": R = altura de la hebra según la distancia a su eje, G = identificador.
 // Al usar la posición de reposo como coordenada, el pelo no tiene costuras ni necesita UV.
@@ -26,30 +26,37 @@ export function strandVolume(N = 72, cells = 18) {
 
 const VERT_PARS = `
 attribute vec3 _mask; attribute vec3 _comb;
-uniform float uBreath, uFat, uS, uTime, uLen, uShells;
+uniform float uBreath, uFat, uS, uTime, uLen, uShells; uniform vec3 uIner; uniform vec4 uMusc;
 varying vec3 vRest, vMask, vRestN; varying float vT; varying vec3 vHair;
 vec3 cuerpo(vec3 p, vec3 n){                       // respiración y peso
   float z = p.z/uS, y = p.y/uS;
   float lomo = exp(-pow((z+.12)/.42, 2.)), panza = smoothstep(.75, .25, y)*exp(-pow((z+.18)/.48, 2.));
-  return n*uS*(uBreath*lomo*.016 + uFat*(panza*.10+lomo*.035));
+  vec3 q = p/uS; float iz = step(0., q.x);          // hombros y muslos se tensan al empujar
+  float hom = exp(-dot((q-vec3(sign(q.x)*.19,.50,.30))/vec3(.13,.17,.15), (q-vec3(sign(q.x)*.19,.50,.30))/vec3(.13,.17,.15)));
+  float mus = exp(-dot((q-vec3(sign(q.x)*.27,.45,-.50))/vec3(.13,.20,.22), (q-vec3(sign(q.x)*.27,.45,-.50))/vec3(.13,.20,.22)));
+  float ten = hom*mix(uMusc.y, uMusc.x, iz)+mus*mix(uMusc.w, uMusc.z, iz);
+  float bamb = panza*(uIner.y*.10+uIner.x*sign(q.x)*.05);                       // la panza se bambolea
+  return n*uS*(uBreath*lomo*.016 + uFat*(panza*.10+lomo*.035) + ten*.030 + bamb);
 }`;
 const PELT = `
-uniform sampler2D uPelt; uniform vec3 uBelly; uniform float uS;
+uniform sampler2D uPelt; uniform vec3 uBelly; uniform float uS; uniform vec4 uCapa;     // negro, albino, tono, calidez
 varying vec3 vRest, vMask, vRestN;
 vec3 pelt(vec3 r){                                 // despliega la foto como una piel: raya dorsal en el centro
   vec3 q = r/uS; float a = abs(atan(q.x, q.y-.36))/3.14159;
   vec3 c = texture2D(uPelt, vec2(.5+a*.62, q.z*.55)).rgb;
   vec3 d = texture2D(uPelt, vec2(.5+a*.62, q.z*.55)*vec2(1.,2.7)+.37).rgb;
   c = mix(c, d, .4);
+  float l = dot(c, vec3(.3,.6,.1)); c = mix(vec3(l), c, .55+.75*uCapa.w)*uCapa.z;
+  c = mix(c, vec3(l)*vec3(.27,.245,.235), uCapa.x); c = mix(c, vec3(.74,.70,.64)*(.72+l*1.1), uCapa.y);
   return c;
 }`;
 
 export function makeMaterials(tex, S, look) {
   const U = { uBreath: { value: 0 }, uFat: { value: 0 }, uS: { value: S.scale }, uTime: { value: 0 }, uLen: { value: S.fur * S.scale },
     uShells: { value: 24 }, uPelt: { value: tex.pelt }, uBelly: { value: new THREE.Color(look.belly) }, uStrand: { value: tex.strand },
-    uFreq: { value: look.freq }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSkin: { value: tex.skin }, uGain: { value: look.gain },
+    uFreq: { value: look.freq }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSkin: { value: tex.skin }, uGain: { value: look.gain }, uIner: { value: new THREE.Vector3() }, uMusc: { value: new THREE.Vector4() }, uCapa: { value: new THREE.Vector4(0, 0, 1, .5) }, uPelaje: { value: 1 },
     uWid: { value: .0021 * S.scale }, uPix: { value: .001 }, uWhisk: { value: 0 } };
-  U.uVenas = { value: veinTexture() };
+  U.uVenas = { value: tex.venas };
   const inject = (m, v, f) => { m.onBeforeCompile = s => { Object.assign(s.uniforms, U); v && (s.vertexShader = v(s.vertexShader)); f && (s.fragmentShader = f(s.fragmentShader)); }; m.customProgramCacheKey = () => m.name; return m; };
   // Dispersión en la fibra (Marschner simplificado): R = brillo blanco, TRT = brillo teñido, TT = luz que atraviesa a contraluz
   const HAIR_SPEC = `
@@ -68,7 +75,7 @@ export function makeMaterials(tex, S, look) {
       vRest = position; vMask = _mask; vRestN = normal; vT = 1.-float(gl_InstanceID)/(uShells-1.);
       float len = uLen*_mask.x; vec3 cb = normalize(_comb+1e-5);
       vec3 off = normal*(.92*vT-.34*vT*vT) + cb*(.18*vT+.95*vT*vT);
-      vec3 transformed = position + cuerpo(position, normal) + off*len;
+      vec3 transformed = position + cuerpo(position, normal) + (off+uIner*vT*vT*.8)*len;
       vHair = normalize(normalMatrix*(normal*(.9-.7*vT)+cb*(.3+1.6*vT)));`),
     f => f.replace('#include <common>', '#include <common>\n' + PELT + `
       precision highp sampler3D; uniform sampler3D uStrand; uniform float uFreq, uGain, uShells; uniform vec3 uSun; varying float vT; varying vec3 vHair;`)
@@ -81,7 +88,7 @@ export function makeMaterials(tex, S, look) {
       vec3 c = pelt(vRest); float lum = dot(c, vec3(.3,.6,.1));
       vec3 b = uBelly*(.75+.6*lum); c = mix(c*uGain, b, smoothstep(.15, .9, vMask.y+ (st.g-.5)*.35));
       c *= .52+.95*st.g;                                         // variación hebra a hebra
-      c = mix(c, c*vec3(1.55,1.24,.80), smoothstep(.5,1.,vT)*smoothstep(.5,.75,st.g)*(1.-vMask.y)); // puntas ocres (agutí)
+      c = mix(c, c*vec3(1.55,1.24,.80), smoothstep(.5,1.,vT)*smoothstep(.5,.75,st.g)*(1.-vMask.y)*(1.-max(uCapa.x,uCapa.y))); // puntas ocres (agutí)
       c *= mix(.30, 1.12, smoothstep(0., .85, vT));              // raíz en sombra
       c *= mix(.58, 1., vMask.z);
       diffuseColor.rgb = c; diffuseColor.a = cov;`)
@@ -91,7 +98,7 @@ export function makeMaterials(tex, S, look) {
   const guard = inject(new THREE.MeshStandardMaterial({ name: 'guarda', roughness: .7, side: THREE.DoubleSide, envMapIntensity: .75 }),
     v => v.replace('#include <common>', '#include <common>\n' + VERT_PARS).replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize(_comb);')
       .replace('#include <begin_vertex>', `vRest = position; vMask = _mask; vRestN = _comb; vT = _mask.x; vHair = normalize(normalMatrix*vec3(0.,-.2,-1.));
-      vec3 transformed = position + cuerpo(position, normalize(_comb));`),
+      vec3 transformed = position + cuerpo(position, normalize(_comb)) + uIner*vT*vT*uLen;`),
     f => f.replace('#include <common>', '#include <common>\n' + PELT + 'uniform float uGain; uniform vec3 uSun; varying float vT; varying vec3 vHair;')
       .replace('#include <map_fragment>', `vec3 c = pelt(vRest); c = mix(c*uGain*vec3(1.,.92,.8), uBelly*.95, smoothstep(.2,.8,vMask.y));
       diffuseColor.rgb = c*mix(.35, 1.15, vT)*mix(.5,1.,vMask.z);`)
@@ -106,10 +113,10 @@ export function makeMaterials(tex, S, look) {
   const skin = inject(new THREE.MeshStandardMaterial({ name: 'piel', roughness: .55, envMapIntensity: .8 }),
     v => v.replace('#include <common>', '#include <common>\n' + VERT_PARS).replace('#include <begin_vertex>', `vRest = position; vMask = _mask; vRestN = normal;
       vec3 transformed = position + cuerpo(position, normal);`),
-    f => f.replace('#include <common>', '#include <common>\n' + PELT + TRI + 'float hSkin, hFino, desn; uniform vec3 uSun;')
+    f => f.replace('#include <common>', '#include <common>\n' + PELT + TRI + 'float hSkin, hFino, desn; uniform vec3 uSun; uniform float uPelaje;')
       .replace('#include <map_fragment>', `vec3 sk = tri(vRest/uS*1.9, vRestN); hSkin = tri(vRest/uS*6., vRestN).g;
       hFino = tri(vRest/uS*19., vRestN).g; sk = mix(vec3(dot(sk, vec3(.33))), sk, .92)*(.46+.42*hSkin+.24*hFino); float pelo = smoothstep(.0, .22, vMask.x); vec3 q = vRest/uS;
-      if (q.y > .60 && q.z > .45) pelo = max(pelo, .92);          // cerco del ojo oscuro
+      if (q.y > .60 && q.z > .45) pelo = max(pelo, .92); pelo *= uPelaje;          // cerco del ojo oscuro
       float arr = q.y < .10 ? .5+.5*sin(q.z*170.+sin(q.x*60.)*1.2) : .5; hSkin += (arr-.5)*.22+hFino*.5; sk *= .90+.16*arr; desn = 1.-pelo;   // pliegues de los dedos
       vec3 und = mix(pelt(vRest)*.45, uBelly*.6, vMask.y);
       diffuseColor.rgb = mix(sk, und, pelo)*mix(.5, 1., vMask.z);`)
@@ -143,14 +150,14 @@ export function makeMaterials(tex, S, look) {
           nS = (skinMatrix*vec4(n0, 0.)).xyz;
         #endif
         transformedNormal = normalMatrix*nS; vNormal = normalize(transformedNormal);`)
-      .replace('#include <begin_vertex>', 'vRest = position; vMask = _mask; vRestN = n0; vT = t; vRnd = aRnd; vec3 transformed = position+cuerpo(position, n0)+off;')
+      .replace('#include <begin_vertex>', 'vRest = position; vMask = _mask; vRestN = n0; vT = t; vRnd = aRnd; vec3 transformed = position+cuerpo(position, n0)+off+uIner*t*t*ln*(1.-vello);')
       .replace('#include <project_vertex>', `#include <project_vertex>
         { vec3 sd = normalize(cross(vHair, normalize(mvPosition.xyz))); float w = uWid*mix(.62, 1., smoothstep(.2, .6, _mask.x))*mix(1., .55, vello)*(1.-.75*t*t), mn = -mvPosition.z*uPix*.62, ww = max(w, mn); vCov = w/ww; mvPosition.xyz += sd*aTira.y*ww; gl_Position = projectionMatrix*mvPosition; }`),
     f => f.replace('#include <common>', '#include <common>\n' + PELT + 'uniform float uGain; uniform vec3 uSun; varying float vT, vCov; varying vec3 vHair; varying vec4 vRnd;')
       .replace('#include <map_fragment>', `vec3 c;
         if (vMask.y > 1.5) c = vec3(.42,.33,.27); else {
-          vec3 ft = pelt(vRest); c = ft*uGain*(.62+.75*vRnd.y); float negro = step(.80, vRnd.z);                    // agutí: base gris, banda ocre, punta oscura
-          vec3 ag = mix(c*.62, c*vec3(1.34,1.20,.98), smoothstep(.38,.62,vT)*(1.-smoothstep(.80,.98,vT))); ag = mix(ag, ag*.34, max(negro*.8, smoothstep(.86,1.,vT)));
+          vec3 ft = pelt(vRest); c = ft*uGain*(.62+.75*vRnd.y); float liso = max(uCapa.x, uCapa.y), negro = step(.80, vRnd.z)*(1.-uCapa.y);                    // agutí: base gris, banda ocre, punta oscura
+          vec3 ag = mix(c*.62, c*vec3(1.34,1.20,.98), smoothstep(.38,.62,vT)*(1.-smoothstep(.80,.98,vT))); ag = mix(ag, ag*.34, max(negro*.8, smoothstep(.86,1.,vT)*(1.-uCapa.y))); ag = mix(ag, c, liso);
           float bl = smoothstep(.15, .85, vMask.y+(vRnd.x-.5)*.4); c = mix(ag, uBelly*(.72+.5*vRnd.y), bl); c *= mix(.42, 1.08, smoothstep(0., .6, vT))*mix(.58, 1., vMask.z); }
         diffuseColor.rgb = c; diffuseColor.a = clamp(vCov*1.05, .0, 1.)*(vMask.y > 1.5 ? .5 : 1.); if (diffuseColor.a < .05) discard;`)
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
