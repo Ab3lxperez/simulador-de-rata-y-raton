@@ -14,19 +14,19 @@ const $ = id => document.getElementById(id), clamp = THREE.MathUtils.clamp, rnd 
 const tactil = matchMedia('(pointer:coarse)').matches || innerWidth < 700, low = tactil && (navigator.hardwareConcurrency || 4) < 4, KEY = 'roedores-v1';
 
 const SP = {
-  rata: { scale: 1, fur: .150, tail_r: .094, tailRep: 9, walk: 1.5, run: 4.6, reach: .98, g: 320, eat: 1, r: .55, snout: 1, look: { belly: 0xb8aea1, freq: 6.2, gain: 1.22, tail: 0xffffff, ear: 0xe9b899, lid: 0x1f1813, whisk: 0x5a524b } },
-  raton: { scale: .45, fur: .132, tail_r: .050, tailRep: 12, walk: 1.0, run: 3.7, reach: .46, g: 21, eat: .30, r: .27, snout: .95, look: { belly: 0xb5a58c, freq: 11, gain: 1.18, tail: 0xffffff, ear: 0xe6b69c, lid: 0x1f1813, whisk: 0x8d857a } } };
+  rata: { scale: 1, fur: .150, tail_r: .094, tailRep: 9, walk: 1.5, run: 4.6, reach: .98, g: 320, eat: 1, r: .55, snout: 1, look: { belly: 0xb8aea1, freq: 6.2, gain: 1.08, tail: 0xffffff, ear: 0xe9b899, lid: 0x1f1813, whisk: 0x5a524b } },
+  raton: { scale: .45, fur: .132, tail_r: .050, tailRep: 12, walk: 1.0, run: 3.7, reach: .46, g: 21, eat: .30, r: .27, snout: .95, look: { belly: 0xb5a58c, freq: 11, gain: 1.06, tail: 0xffffff, ear: 0xe6b69c, lid: 0x1f1813, whisk: 0x8d857a } } };
 const list = () => Object.values(A), o_a = a => a.sex === 'h' ? 'a' : 'o', BASE = { rata: .24, raton: .30 };
 
 // ---------- escena ----------
-const renderer = new THREE.WebGLRenderer({ canvas: $('vista'), antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas: $('vista'), antialias: devicePixelRatio < 2.5, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const post = new Camara(renderer), sunV = new THREE.Vector3(), eyeV = new THREE.Vector3(), eyeW = new THREE.Vector3(), vis = new THREE.Frustum(), pvm = new THREE.Matrix4(), bola = new THREE.Sphere(); let alto = !low, frac = 1; try { const q = localStorage.getItem(KEY + '-detalle'); if (q) alto = q === 'alto'; } catch { }
-let pr = Math.min(devicePixelRatio, low ? 1.5 : 2), shells = low ? 18 : 30;
+const RS = [1, .85, .72, .6, .5], banda = new THREE.Vector2(); let nRS = devicePixelRatio >= 2.5 ? 2 : devicePixelRatio > 1.5 ? 1 : 0, shells = low ? 18 : 30;
 const scene = new THREE.Scene(); scene.background = new THREE.Color();
 const cam = new THREE.PerspectiveCamera(36, 1, .08, 60); cam.position.set(1.2, 4.3, 10.4);
 const orbit = new OrbitControls(cam, renderer.domElement); Object.assign(orbit, { enableDamping: !matchMedia('(prefers-reduced-motion:reduce)').matches, dampingFactor: .07, minDistance: 1.2, maxDistance: 15, minPolarAngle: .15, maxPolarAngle: 1.5, enablePan: true }); orbit.target.set(0, .5, 0);
-function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(pr); renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 52 : 36; cam.updateProjectionMatrix(); if (alto) post.resize(); } addEventListener('resize', resize); resize();
+function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio, low ? 1.5 : alto ? 3 : 2)); renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 52 : 36; cam.updateProjectionMatrix(); if (alto) { post.rs = RS[nRS]; post.resize(); } } addEventListener('resize', resize); resize();
 
 const mgr = new THREE.LoadingManager(); mgr.onProgress = (_, a, b) => { $('barra').style.width = a / b * 100 + '%'; };
 const TL = new THREE.TextureLoader(mgr), GL = new GLTFLoader(mgr), aniso = renderer.capabilities.getMaxAnisotropy();
@@ -147,7 +147,7 @@ function* beber(a, b) {
   while (a.n.agua < 98) { const dt = yield; face(a, b.x, b.z, dt); pose(a, h ? { down: h, chew: .5, sniff: 0 } : { rear: .22, chew: .5, sniff: 0, lookPitch: .55 }); a.n.agua = Math.min(100, a.n.agua + 13 * dt); W.water.position.y = .27 + Math.sin(a.t * 30) * .0015; }
 }
 // sitio propio en el refugio; si está lleno, un rincón tranquilo junto a la pared
-const RINCON = [[-5.1, -.7, 0], [-1.7, 3.3, 1.5], [.4, 3.35, 1.6], [-5.1, .7, 3.1], [2.2, 3.35, 1.5], [1.9, -.9, .4], [-.4, -2.0, 1.4], [5.25, -.45, 3.1]];
+const RINCON = [[-5.1, -.7, 0], [-1.7, 3.3, 1.5], [.4, 3.35, 1.6], [-5.1, .7, 3.1], [2.2, 3.35, 1.5], [1.9, -.9, .4], [-.4, -2.0, 1.4], [5.2, -.5, 3.1]];
 function lecho(a, fuera) {
   const h = W.homes[a.kind], u = SP[a.kind].scale, hem = list().filter(c => c.kind === a.kind), bebes = hem.filter(nido), m = a.kind === 'rata', en = (l, f = 0) => ({ x: h.x + Math.cos(h.yaw) * l * u + Math.sin(h.yaw) * f * u, z: h.z - Math.sin(h.yaw) * l * u + Math.cos(h.yaw) * f * u, yaw: h.yaw });
   if (nido(a)) { const k = bebes.indexOf(a); return { ...en((m ? .02 : .06) + (k % 2) * .30, .46 - (k >> 1) * .40), yaw: h.yaw + (k * 2.1) % 3 - 1.5 }; }
@@ -266,21 +266,36 @@ function frame() {
   const real = Math.min(clk.getDelta(), .08); step(real);
   if (follow) { tv.copy(follow.pos).setY(follow.pos.y + .42 * follow.sw).sub(orbit.target).multiplyScalar(1 - Math.exp(-4 * real)); orbit.target.add(tv); cam.position.add(tv); }
   orbit.target.set(clamp(orbit.target.x, -5, 5), clamp(orbit.target.y, .1, 2), clamp(orbit.target.z, -3.5, 3.5)); orbit.update(); cam.position.y = Math.max(cam.position.y, .12); draw();
-  acc += real; frames++; if (acc > 2.5) { const fps = frames / acc; acc = frames = 0; if (fps < 38 && tuned < 7 && !document.hidden) { tuned++; if (pr > 1.05) { pr = Math.max(1, pr * .75); resize(); } else if (alto && frac > .5) frac *= .6; else if (alto) detail(false); else { shells = Math.max(12, shells - 5); for (const a of Object.values(A)) a.setShells(shells); } } }
+  acc += real; frames++; if (acc > 2.5) { const fps = frames / acc; acc = frames = 0; if (!document.hidden) afinar(fps); }
   if ((uiT += real) > .25) { uiT = 0; paint(); } if ((saveT += real) > 5) { saveT = 0; store(); }
 }
 
+// La imagen sale siempre a la resolución nativa; lo que se ajusta es a cuánta se dibuja la escena antes de reconstruirla.
+// Cada bajada es una prueba: si no gana fluidez (p. ej. el móvil limita a 30 por ahorro de batería) se deshace.
+let prueba = null, piso = 0, buenos = 0, calma = 0;
+function afinar(fps) {
+  const pon = n => { nRS = n; if (alto) post.escala(RS[n]); };
+  if (prueba) { const q = prueba; prueba = null; if (q.sube) { if (fps < 52) { pon(q.n); piso = q.n; } return; } if (fps < q.fps * 1.12) { pon(q.n); if (fps >= 27) { calma = 24; return; } menos(); return; } }
+  if (calma > 0) { calma--; return; }
+  if (fps < 52) { buenos = 0; if (alto && nRS < RS.length - 1) { prueba = { n: nRS, fps }; pon(nRS + 1); } else if (fps < 27) menos(); }
+  else if (fps > 56 && alto && nRS > piso && ++buenos > 2) { buenos = 0; prueba = { n: nRS, sube: true }; pon(nRS - 1); }
+}
+function menos() { if (tuned++ > 6) return; if (alto && frac > .4) frac *= .65; else if (alto) detail(false); else { shells = Math.max(12, shells - 5); for (const a of Object.values(A)) a.setShells(shells); } }
+
 // Detalle alto: hebras + procesado de cámara. Ligero: capas de pelo y dibujo directo.
-function quality(a) { a.setStrands(alto ? (a.kind === 'rata' ? 165000 : 105000) : 0); a.setShells(alto ? 14 : a.kind === 'rata' ? shells : Math.round(shells * .8)); }
-function detail(on) { alto = on; for (const a of list()) { quality(a); crecer(a); } if (on) post.resize(); const b = $('detalle'); b.setAttribute('aria-pressed', on); }
+function quality(a) { a.setStrands(alto ? (a.kind === 'rata' ? 210000 : 130000) : 0); a.setShells(alto ? 14 : a.kind === 'rata' ? shells : Math.round(shells * .8)); }
+function detail(on) { alto = on; for (const a of list()) { quality(a); crecer(a); } resize(); const b = $('detalle'); b.setAttribute('aria-pressed', on); }
 function draw() {
   // reparto de calidad: detalle completo para los que más se ven; los que quedan fuera del encuadre no se dibujan
   cam.updateMatrixWorld(); vis.setFromProjectionMatrix(pvm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const cola = list().map(a => [a, cam.position.distanceTo(a.pos)]).sort((x, y) => x[1] / x[0].sw - y[1] / y[0].sw); let i = 0;
-  for (const [a, d] of cola) { bola.center.copy(a.pos).y += .4 * a.sw; bola.radius = 2.2 * a.sw; if (!(a.group.visible = vis.intersectsSphere(bola))) continue; const pr0 = i++ < 3 ? 1 : i < 7 ? .5 : .3; a.lod(d, frac * pr0); if (alto) a.setShells(pr0 < 1 || d / a.sw > 13 ? 8 : 14); a.U.uFot.value = (a.U.uFot.value + 1) % 32; a.U.uPix.value = 2 * Math.tan(cam.fov * Math.PI / 360) / (innerHeight * pr); }
+  for (const [a, d] of cola) { bola.center.copy(a.pos).y += .4 * a.sw; bola.radius = 2.2 * a.sw; if (!(a.group.visible = vis.intersectsSphere(bola))) continue; const pr0 = i++ < 3 ? 1 : i < 7 ? .5 : .3;  if (alto) a.setShells(pr0 < 1 || d / a.sw > 13 ? 8 : 14); a.U.uFot.value = (a.U.uFot.value + 1) % 32; a.U.uPix.value = 2 * Math.tan(cam.fov * Math.PI / 360) / (alto ? post.sy : renderer.domElement.height); a.lod(d, frac * pr0, a.U.uPix.value); }
   if (!alto) return renderer.render(scene, cam);
-  cam.updateMatrixWorld(); tv.copy(orbit.target); let best = 1e9;                       // enfoca el ojo más cercano si hay un animal en el encuadre
-  for (const a of list()) for (const x of [1, -1]) { const e = a.toWorld(eyeV.set(x * .141, .06, .153).multiplyScalar(a.s * (a.hs || 1)).applyQuaternion(a.head.q).add(a.head.g), eyeW), d = e.distanceTo(cam.position); if ((follow === a || (!follow && e.distanceTo(orbit.target) < 1.3 * a.sw)) && d < best) { best = d; tv.copy(e); } } sunV.copy(W.sun.position).normalize().transformDirection(cam.matrixWorldInverse);
-  tv.applyMatrix4(cam.matrixWorldInverse); post.render(scene, cam, Math.max(.4, -tv.z), sunV, performance.now() / 1000);
+  // enfoque: el animal seguido o el más centrado, con el cuerpo entero (y sus vecinos próximos) dentro de la zona nítida
+  cam.updateMatrixWorld(); sunV.copy(W.sun.position).normalize().transformDirection(cam.matrixWorldInverse); let suj = null, best = 1e9; const z = a => -tv.copy(a.pos).setY(a.pos.y + .4 * a.sw).applyMatrix4(cam.matrixWorldInverse).z;
+  for (const a of list()) { if (!a.group.visible) continue; const d = z(a), c = Math.hypot(tv.x, tv.y) / d + (follow === a ? -9 : 0) - .5 * a.sw / d; if (d > .2 && c < best) { best = c; suj = a; } }
+  const zo = -tv.copy(orbit.target).applyMatrix4(cam.matrixWorldInverse).z, zs = suj ? z(suj) : zo, m = suj ? 1.3 * suj.sw : .5; let n0 = zs - m, n1 = zs + m; for (const a of list()) if (a.group.visible) { const d = z(a); if (d > zs * .6 && d < zs * 1.7) { n0 = Math.min(n0, d - 1.3 * a.sw); n1 = Math.max(n1, d + 1.3 * a.sw); } }
+  n0 = Math.max(.1, n0); if (!banda.y || post.n < 2) banda.set(n0, n1); else { banda.x += (n0 - banda.x) * .15; banda.y += (n1 - banda.y) * .15; }
+  post.mover(cola.map(q => q[0])); post.render(scene, cam, banda, sunV, performance.now() / 1000);
 }
 
 // ---------- interfaz ----------

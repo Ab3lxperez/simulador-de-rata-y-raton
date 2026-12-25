@@ -60,7 +60,7 @@ export function buildWorld(scene, renderer, T, low) {
 
   // piedras y rama
   const stone = (x, z, r, c) => { const g = new THREE.SphereGeometry(r, 40, 28), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const X = p.getX(i) / r, Y = p.getY(i) / r, Z = p.getZ(i) / r, k = 1 + .10 * Math.sin(X * 3 + z) * Math.cos(Z * 4 + x) + .03 * Math.sin(Y * 9 + X * 7); p.setXYZ(i, p.getX(i) * k * 1.2, p.getY(i) * k * .62, p.getZ(i) * k); } g.computeVertexNormals(); const o = mesh(g, M({ color: c, roughness: .9, bumpMap: T.skin, bumpScale: 4 }), x, r * .3, z); grano(o, .014, 16, .35); o.rotation.y = x; scene.add(o); obstacles.push({ x, z, r: r * 1.05 }); };
-  stone(.4, -3.1, .55, 0x77736c); stone(1.15, -3.35, .32, 0x8a7f70); stone(-1.0, -3.4, .24, 0x67655f);
+  stone(.4, -3.1, .55, 0x77736c); stone(1.15, -3.35, .32, 0x8a7f70); stone(-1.0, -3.4, .24, 0x67655f); stone(5.62, 1.4, .40, 0x6f6b63); stone(5.7, .72, .27, 0x857a6b); stone(5.68, 2.05, .27, 0x67655f);
   const curve = new THREE.CatmullRomCurve3([[-1.9, .1, -3.6], [-1.2, .5, -3.75], [-.2, .85, -3.7], [1.0, 1.5, -3.8], [2.0, 2.3, -3.75]].map(p => new THREE.Vector3(...p))); const br = wood(1, 6); br.color.set(0x9a7a5c); scene.add(mesh(new THREE.TubeGeometry(curve, 160, .11, 20), br));
 
   return { pot, pisar, rama: curve.getPoints(14), polvo(t, day) { for (let i = 0; i < nP; i++) { const j = i * 3; pp0[j] += Math.sin(t * .3 + i) * .0012; pp0[j + 1] += Math.cos(t * .23 + i * 1.7) * .0010; pp0[j + 2] += Math.sin(t * .19 + i * 2.3) * .0010; } pg.attributes.position.needsUpdate = true; const ot = water.material.bumpMap.offset; ot.x = t * .011; ot.y = Math.sin(t * .21) * .03; polvo.material.opacity = .08 + .34 * day; },

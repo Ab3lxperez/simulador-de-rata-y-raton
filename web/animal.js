@@ -31,7 +31,7 @@ export class Animal {
     this.order = []; const add = (b, par) => { const n = { b, par, rest: b.position.clone(), g: V(), q: Q() }; b.userData.n = n; this.order.push(n); this[b.name] = n; b.children.forEach(c => c.isBone && add(c, n)); };
     add(this.bones.hips, null); for (const n of this.order) { n.g.copy(n.par ? n.par.g : V()).add(n.rest); n.r0 = n.g.clone(); }
     const seen = new Set(); root.traverse(o => { if (o.isSkinnedMesh && !seen.has(o.skeleton)) { seen.add(o.skeleton); o.skeleton.bones.forEach((b, i) => o.skeleton.boneInverses[i].makeTranslation(-b.userData.n.r0.x, -b.userData.n.r0.y, -b.userData.n.r0.z)); } });
-    this.lids = buildLids(this.m.ojo, this.head.r0, tex.skin, look.lid); this.bones.head.add(this.lids.group);
+    this.lids = buildLids(this.m.ojo, this.head.r0, tex.skin, look.lid); this.bones.head.add(this.lids.group); { const e = this.m.ojo.geometry; e.boundingBox || e.computeBoundingBox(); const B = e.boundingBox, r = (B.max.y - B.min.y) / 2 / this.s; this.U.uOjo.value.set(B.max.x / this.s - r, (B.max.y + B.min.y) / 2 / this.s, (B.max.z + B.min.z) / 2 / this.s, r); }
     this.legs = [['leg', 'L', 0], ['arm', 'L', .28], ['leg', 'R', .5], ['arm', 'R', .78]].map(([k, sd, ph]) => ({ k, sd, ph, x: sd === 'L' ? 1 : -1,
       U: this[k + 'U' + sd], L: this[k + 'L' + sd], F: this[(k === 'arm' ? 'hand' : 'foot') + sd], w: V(), from: V(), swing: 0, pitch: 0, lift: 0 }));
     for (const l of this.legs) { l.a = l.L.rest.length(); l.b = l.F.rest.length(); l.da = l.L.rest.clone().normalize(); l.db = l.F.rest.clone().normalize(); l.home = l.F.r0.clone(); }
@@ -57,7 +57,8 @@ export class Animal {
     this.U.uPelaje.value = this.fur; this.U.uLen.value = this.S.fur * this.s * (this.alto ? 1 : .62) * this.fur * (1 + .35 * niño); this.ojosCerrados = bio < .24; this.lids.skin.color.set(this.S.look.lid).lerp(new THREE.Color(0xe3a99c), (1 - this.fur) * .9);
   }
   coat(g) { const al = g.c === 'cc', ne = !al && g.a === 'aa'; this.U.uCapa.value.set(+ne, +al, g.tono, g.calor); this.U.uBelly.value.set(al ? 0xf0e8de : ne ? 0x35312f : this.S.look.belly); if (!al && !ne) this.U.uBelly.value.multiplyScalar(.55 + .45 * g.tono); this.mat.oreja.color.set(this.S.look.ear); if (ne) this.mat.oreja.color.multiplyScalar(.55); if (ne) this.mat.cola.color.set(0x9a8880); }
-  lod(dist, frac) { const h = this.hebras; if (!h?.visible) return; const k = clamp(1.15 - (dist / this.sw - 4) / 16, .12, 1) * frac; h.geometry.instanceCount = h.geometry.userData.total * k | 0; this.U.uWid.value = .00118 * this.sw / Math.sqrt(k); }
+  lod(dist, frac, pix = .001) {                                          // pix: tamaño de un píxel a distancia 1. Menos pelos y más gruesos de lejos: misma densidad, sin ruido
+    const h = this.hebras; if (!h?.visible) return; const w = .00104 * this.sw, k = clamp(w * 1.7 / (.62 * pix * dist), .10, 1) * frac; h.geometry.instanceCount = h.geometry.userData.total * k | 0; this.U.uWid.value = w / k; }
   setShells(n) { this.furGeo.instanceCount = n; this.U.uShells.value = n; }
   place(x, z, yaw) { this.pos.set(x, 0, z); this.yaw = yaw; for (const l of this.legs) { this.toWorld(l.home, l.w); l.swing = 0; } const o = this.tail.map(n => this.toWorld(n.r0, V())); o.push(this.toWorld(this.tail.at(-1).r0.clone().add(V(0, 0, -this.seg)), V())); this.tp = o; this.tv = o.map(p => p.clone()); }
   toWorld(p, out) { return out.copy(p).multiplyScalar(this.g).applyAxisAngle(UP, this.yaw).add(this.pos); }

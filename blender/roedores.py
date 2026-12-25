@@ -19,9 +19,9 @@ rng = np.random.default_rng(7)
 
 SPECIES = {
  'rata':  dict(scale=1.0, ear=(.142,.132), eye=.050, foot=1.0, snout=1.0, head=1.10, belly=1.0,
-               tail_len=2.0, tail_r=.094, fur=.135, guards=9000, whisk=.78, skin_tris=30000, fur_tris=9000),
+               tail_len=2.0, tail_r=.094, fur=.135, guards=9000, whisk=.50, skin_tris=30000, fur_tris=9000),
  'raton': dict(scale=.45, ear=(.190,.172), eye=.060, foot=.92, snout=.90, head=1.18, belly=1.05,
-               tail_len=2.1, tail_r=.050, fur=.120, guards=6000, whisk=.85, skin_tris=22000, fur_tris=7000),
+               tail_len=2.1, tail_r=.050, fur=.120, guards=6000, whisk=.56, skin_tris=22000, fur_tris=7000),
 }
 NT = 14  # huesos de la cola
 
@@ -331,10 +331,10 @@ def build(name):
             for col in range(6):
                 p0 = np.array([[x*(.070+.012*col)*h, 0, 0]])+np.array([A.hd(0, A.sn(1.025-.034*col), .578-.019*row)]); p0 = p0.astype(np.float32)
                 for _ in range(4): p0 = p0-A.full(p0)[:, None]*A.grad(p0)
-                p0 = p0[0]; l = S['whisk']*(.28+.155*col)*rng.uniform(.8, 1.1)
-                d = np.array([x*(.80+.05*col), .62-.24*col+rng.normal(0,.09), .62-.30*row+rng.normal(0, .10)]); d /= np.linalg.norm(d); g = np.array([x*.05,-.34,-.13+.05*(1.5-row)]); s0 = len(V); K = 9
+                p0 = p0[0]; l = S['whisk']*(.22+.168*col)*rng.uniform(.82, 1.08)
+                d = np.array([x*(.80+.05*col), .62-.24*col+rng.normal(0,.09), .62-.30*row+rng.normal(0, .10)]); d /= np.linalg.norm(d); g = np.array([x*.02,-.46,-.10+.06*(1.5-row)]); s0 = len(V); K = 9
                 for i in range(K):
-                    t = i/(K-1); c = p0+d*l*t+g*l*t*t; r = .0024*(1-t)+.0004; e1 = np.cross(d, [0,0,1]); e1 /= np.linalg.norm(e1); e2 = np.cross(d, e1)
+                    t = i/(K-1); c = p0+d*l*t+g*l*t*t; r = .0021*(1-t)**1.2+.00025; e1 = np.cross(d, [0,0,1]); e1 /= np.linalg.norm(e1); e2 = np.cross(d, e1)
                     for j in range(3): V.append(c+r*(e1*math.cos(j*2.0944)+e2*math.sin(j*2.0944))); TT.append((t, 0, 1))
                 for i in range(K-1):
                     for j in range(3): F.append([s0+i*3+j, s0+i*3+(j+1) % 3, s0+i*3+3+(j+1) % 3, s0+i*3+3+j])
