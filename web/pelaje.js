@@ -36,10 +36,16 @@ vec3 cuerpo(vec3 p, vec3 n){                       // respiración y peso
   float mus = exp(-dot((q-vec3(sign(q.x)*.27,.45,-.50))/vec3(.13,.20,.22), (q-vec3(sign(q.x)*.27,.45,-.50))/vec3(.13,.20,.22)));
   float ten = hom*mix(uMusc.y, uMusc.x, iz)+mus*mix(uMusc.w, uMusc.z, iz);
   float bamb = panza*(uIner.y*.10+uIner.x*sign(q.x)*.05);                       // la panza se bambolea
-  return n*uS*(uBreath*lomo*.016 + uFat*(panza*.10+lomo*.035) + ten*.030 + bamb);
+  float torso = smoothstep(.13, .34, y);            // manos y pies no engordan ni adelgazan
+  // gordura: barriga que cuelga, papada, grupa y flancos. Delgadez: ijares hundidos, costillas, espinazo y caderas marcados
+  float go = max(uFat, 0.), fl = max(-uFat, 0.), ex = max(uFat-1., 0.), lado = smoothstep(.05, .20, abs(q.x));
+  float cuello = exp(-pow((z-.44)/.17, 2.))*smoothstep(.95, .55, y), grupa = exp(-pow((z+.62)/.24, 2.))*smoothstep(.10, .35, y), baja = panza*smoothstep(.60, .30, y);
+  float ijar = lado*exp(-pow((z+.30)/.20, 2.)-pow((y-.56)/.20, 2.)), cost = lado*exp(-pow((z-.07)/.20, 2.)-pow((y-.62)/.17, 2.))*(.5+.5*sin(z*95.+y*14.)), esp = smoothstep(.055, .0, abs(q.x))*smoothstep(.70, .84, y)*(.7+.3*sin(z*70.))*exp(-pow((z+.15)/.50, 2.)), cad = exp(-dot((vec3(abs(q.x),q.yz)-vec3(.15,.80,-.46))/vec3(.06,.07,.09), (vec3(abs(q.x),q.yz)-vec3(.15,.80,-.46))/vec3(.06,.07,.09)));
+  float hueso = -fl*(panza*.085+lomo*.060+lado*.026+ijar*.115+mus*.095+hom*.040+cuello*.050)+fl*(cost*.024+esp*.055+cad*.055);
+  return n*uS*(uBreath*lomo*.016 + torso*(go*(panza*.10+lomo*.035) + ex*(grupa*.055+cuello*.060+hom*.020-mus*.030) + hueso) + ten*.030 + bamb*(1.+go)) - vec3(0., min(ex*baja*.055, max(0., y-.10)*.5)*uS, 0.);
 }`;
 const PELT = `
-uniform sampler2D uPelt; uniform vec3 uBelly; uniform float uS; uniform vec4 uCapa, uOjo;     // negro, albino, tono, calidez
+uniform sampler2D uPelt; uniform vec3 uBelly; uniform float uS; uniform vec4 uCapa, uOjo; uniform float uHerida, uCana;     // negro, albino, tono, calidez
 varying vec3 vRest, vMask, vRestN;
 // detalle de la cara: cerco claro del ojo y folículos en hileras sobre el belfo (posición de reposo, en unidades de especie)
 vec3 cara(vec3 c, vec3 r){ vec3 q = r/uS; float d = length(vec3(abs(q.x), q.yz)-uOjo.xyz)/uOjo.w; float l = dot(c, vec3(.3,.6,.1)), cl = 1.-uCapa.x*.8;
@@ -54,11 +60,13 @@ vec3 pelt(vec3 r){                                 // despliega la foto como una
   float l = dot(c, vec3(.3,.6,.1)); c = mix(vec3(l)*vec3(1.10,.97,.90), c, .10+.62*uCapa.w)*uCapa.z;
   float dor = smoothstep(.50, .98, q.y-.10*smoothstep(.5,1.,q.z)); c *= mix(vec3(1.08,.945,.90), vec3(.64,.555,.545), dor*(1.-uCapa.y));      // lomo oscuro, flanco cálido
   c = mix(c, vec3(l)*vec3(.27,.245,.235), uCapa.x); c = mix(c, vec3(.74,.70,.64)*(.72+l*1.1), uCapa.y);
+  if (uCana > .01) c = mix(c, vec3(.36,.345,.325)*(.55+l*2.4), uCana*(1.-uCapa.y)*(.30+.50*smoothstep(.55,.95,q.z)));                     // canas, sobre todo en la cara
+  if (uHerida > .01) { float h = 0.; for (int i = 0; i < 4; i++) { vec3 o = i == 0 ? vec3(.30,.62,-.12) : i == 1 ? vec3(-.27,.70,.22) : i == 2 ? vec3(-.33,.56,-.45) : vec3(.20,.82,-.58); vec3 e = q-o; e.yz = mat2(.8,.6,-.6,.8)*e.yz; h = max(h, smoothstep(1., .35, length(e/vec3(.14,.040+.012*float(i),.13)))*step(float(i)*.24, uHerida)); } c = mix(c, vec3(.24,.020,.012), h*.95*min(1., uHerida*2.)); }
   return c;
 }`;
 
 export function makeMaterials(tex, S, look) {
-  const U = { uBreath: { value: 0 }, uFat: { value: 0 }, uS: { value: S.scale }, uTime: { value: 0 }, uLen: { value: S.fur * S.scale }, uSub: { value: 1 }, uFot: { value: 0 }, uOjo: { value: new THREE.Vector4(1, 9, 9, .05) },
+  const U = { uBreath: { value: 0 }, uFat: { value: 0 }, uHerida: { value: 0 }, uCana: { value: 0 }, uS: { value: S.scale }, uTime: { value: 0 }, uLen: { value: S.fur * S.scale }, uSub: { value: 1 }, uFot: { value: 0 }, uOjo: { value: new THREE.Vector4(1, 9, 9, .05) },
     uShells: { value: 24 }, uPelt: { value: tex.pelt }, uBelly: { value: new THREE.Color(look.belly) }, uStrand: { value: tex.strand },
     uFreq: { value: look.freq }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSkin: { value: tex.skin }, uGain: { value: look.gain }, uIner: { value: new THREE.Vector3() }, uMusc: { value: new THREE.Vector4() }, uCapa: { value: new THREE.Vector4(0, 0, 1, .5) }, uPelaje: { value: 1 },
     uWid: { value: .0021 * S.scale }, uPix: { value: .001 }, uWhisk: { value: 0 } };

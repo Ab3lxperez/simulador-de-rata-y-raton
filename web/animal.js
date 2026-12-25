@@ -61,6 +61,10 @@ export class Animal {
     const h = this.hebras; if (!h?.visible) return; const w = .00104 * this.sw, k = clamp(w * 1.7 / (.62 * pix * dist), .10, 1) * frac; h.geometry.instanceCount = h.geometry.userData.total * k | 0; this.U.uWid.value = w / k; }
   setShells(n) { this.furGeo.instanceCount = n; this.U.uShells.value = n; }
   place(x, z, yaw) { this.pos.set(x, 0, z); this.yaw = yaw; for (const l of this.legs) { this.toWorld(l.home, l.w); l.swing = 0; } const o = this.tail.map(n => this.toWorld(n.r0, V())); o.push(this.toWorld(this.tail.at(-1).r0.clone().add(V(0, 0, -this.seg)), V())); this.tp = o; this.tv = o.map(p => p.clone()); }
+  // muerta: el cuerpo cae de lado (v en metros, sistema del animal sin girar)
+  alza() { return (.27 + .055 * Math.max(-1, this.fat)) * this.sw; }
+  tumba(v) { const k = this.roll * this.roll * (3 - 2 * this.roll), a = 1.45 * k * this.lado, c = Math.cos(a), s = Math.sin(a), x = v.x, y = v.y; v.x = x * c - y * s + .46 * this.sw * k * this.lado; v.y = x * s + y * c + this.alza() * k - (this.hunde || 0); return v; }
+  libera() { for (const m of Object.values(this.mat)) m?.isMaterial && m.dispose(); this.m.piel?.skeleton.dispose(); }
   toWorld(p, out) { return out.copy(p).multiplyScalar(this.g).applyAxisAngle(UP, this.yaw).add(this.pos); }
   toModel(p, out) { return out.copy(p).sub(this.pos).applyAxisAngle(UP, -this.yaw).divideScalar(this.g); }
   rot(n, x, y = 0, z = 0) { n.b.quaternion.setFromEuler(E.set(x, y, z, 'YXZ')); }
@@ -89,6 +93,7 @@ export class Animal {
       if (l.swing) { const lead = freq ? v * duty / freq * .5 : 0, e = l.swing * l.swing * (3 - 2 * l.swing); home.x += fx * lead; home.z += fz * lead; l.w.lerpVectors(l.from, home, e); if (l.swing > .97) l.w.copy(home); l.aire = true; } else if (l.aire) { l.aire = false; this.huella?.(l.w.x, l.w.z); }
       l.lift = Math.sin(Math.PI * l.swing) * s * (.08 + .10 * run);
     }
+    if (this.muerta) { this.roll = Math.min(1, (this.roll || 0) + dt / 1.1); for (const l of this.legs) { const arr = l.x * this.lado > 0; l.swing = 0; l.lift = 0; tH.copy(l.home); tH.x += l.x * s * (arr ? -.20 : -.02); tH.y = 0; tH.z += s * (l.k === 'leg' ? -.10 : .08) * (arr ? 1 : .5); this.toWorld(tH, l.w); l.alt = this.pos.y; } }
     // --- tronco
     const w = this.phase * Math.PI * 2, amp = clamp(v / sw, 0, 1), br = Math.sin(t * (c.curl > .5 ? 5 : 11 + 6 * run)), S = Math.max(c.sit, c.groom * .92), g = this.gallop;
     const hip = this.hips; hip.b.position.copy(hip.rest);
@@ -103,7 +108,7 @@ export class Animal {
     const gr = c.groom * Math.sin(t * 7.5);
     this.rot(this.head, .30 * S + .40 * c.rear + .16 * c.down + .24 * c.curl + sniff + c.lookPitch * .55 + .16 * gr + flex * .4, c.lookYaw * .45 + .35 * c.curl + .10 * c.groom * Math.sin(t * 2.1), .10 * c.lookYaw + .12 * c.groom * Math.sin(t * 2.1) + .15 * c.curl);
     const chew = c.chew * (.5 + .5 * Math.sin(t * 30)); this.rot(this.jaw, .20 * chew + .015 * c.sniff * Math.sin(t * 38));
-    if (Math.random() < dt * .6) this.earT[Math.random() * 2 | 0] = (Math.random() - .5) * .7;
+    if (!this.muerta && Math.random() < dt * .6) this.earT[Math.random() * 2 | 0] = (Math.random() - .5) * .7;
     ['L', 'R'].forEach((k, i) => { const n = this['ear' + k], x = i ? -1 : 1; this.rot(n, -.25 * c.ears - .55 * c.fold - .15 * run, damp(n.b.userData.y || 0, this.earT[i], 9, dt), -x * .35 * c.fold); n.b.userData.y = damp(n.b.userData.y || 0, this.earT[i], 9, dt); });
     for (const n of [hip, this.spine, this.chest, this.neck, this.head, this.jaw, this.earL, this.earR]) this.fk(n);
     this.mouth.set(0, -.170 * s, .44 * s * (this.S.snout ?? 1)).multiplyScalar(this.hs || 1).applyQuaternion(this.head.q).add(this.head.g);
@@ -127,18 +132,19 @@ export class Animal {
     this.toWorld(tH.set(0, 0, 0).add(this.handL.g).add(this.handR.g).multiplyScalar(.5).add(tG.set(0, .05 * s, .06 * s)), this.handMid);
     this.mouthW = this.toWorld(this.mouth, this.mouthW || V());
     this.updateTail(dt);
-    this.group.position.copy(this.pos); this.group.rotation.y = this.yaw;
+    this.group.position.copy(this.pos); this.group.rotation.order = 'YXZ'; this.group.rotation.y = this.yaw; if (this.roll) { const k = this.roll * this.roll * (3 - 2 * this.roll); this.group.rotation.z = 1.45 * k * this.lado; const o = .46 * this.sw * k * this.lado; this.group.position.x += Math.cos(this.yaw) * o; this.group.position.z -= Math.sin(this.yaw) * o; this.group.position.y += this.alza() * k - (this.hunde || 0); }
     // --- uniforms
-    this.nextBlink -= dt; if (this.nextBlink < 0) { this.nextBlink = 2 + Math.random() * 6; this.blinkT = 1; } this.blinkT = Math.max(0, this.blinkT - dt * 7);
+    this.nextBlink -= dt; if (this.nextBlink < 0) { this.nextBlink = 2 + Math.random() * 6; this.blinkT = 1; } this.blinkT = Math.max(0, this.blinkT - dt * 7); { const k = Math.max(c.blink, this.ojosCerrados || this.muerta ? 1 : 0); if (Math.abs(k - (this.pk ?? -1)) > .02 && this.fur > .5) { this.pk = k; this.lids.skin.color.set(this.S.look.lid).lerp(new THREE.Color(this.genes?.a === 'aa' && this.genes.c !== 'cc' ? 0x2a2624 : 0x6b5648), k * .85); } }
     // --- inercia del pelo y tensión muscular
     const dv = clamp((v - (this.v0 || 0)) / dt / sw, -14, 14), dy = clamp(wrap(this.yaw - (this.y0 ?? this.yaw)) / dt, -9, 9), hy = this.hips.b.position.y / s, vy = clamp((hy - (this.h0 ?? hy)) / dt, -2, 2); this.v0 = v; this.y0 = this.yaw; this.h0 = hy;
     const I = this.iner ||= { p: V(), v: V() }; tA.set(-dy * .045, -vy * .55 + .10 * amp * Math.sin(2 * w + 1), -dv * .030 - .05 * amp); for (const k of ['x', 'y', 'z']) { I.v[k] += ((tA[k] - I.p[k]) * 420 - I.v[k] * 17) * dt; I.p[k] = clamp(I.p[k] + I.v[k] * dt, -.45, .45); } this.U.uIner.value.copy(I.p);
     const mu = i => { const l = this.legs[i]; return freq ? (l.swing ? -.25 : .5 + .5 * Math.sin(Math.PI * clamp(((this.phase + l.ph) % 1) / duty, 0, 1))) * (.55 + .6 * run) : .35 * lift; }; const mt = [mu(1), mu(3), mu(0), mu(2)], M4 = this.musc ||= [0, 0, 0, 0]; for (let i = 0; i < 4; i++) M4[i] = damp(M4[i], mt[i], 14, dt); this.U.uMusc.value.fromArray(M4);
-    const U = this.U; U.uBreath.value = br * (.7 + run * .6); U.uFat.value = this.fat; this.lids.set(Math.max(this.ojosCerrados ? 1 : 0, c.blink, Math.sin(this.blinkT * Math.PI), c.groom * .8)); U.uTime.value = t; U.uSun.value.copy(sunView);
-    U.uWhisk.value = c.sniff * Math.sin(t * 45) * .8 + .25 * Math.sin(t * 3);
+    const U = this.U; U.uBreath.value = this.muerta ? 0 : br * (.7 + run * .6); U.uFat.value = this.fat; this.lids.set(Math.max(this.ojosCerrados || this.muerta ? 1 : 0, c.blink, Math.sin(this.blinkT * Math.PI), c.groom * .8)); U.uTime.value = t; U.uSun.value.copy(sunView);
+    U.uWhisk.value = this.muerta ? 0 : c.sniff * Math.sin(t * 45) * .8 + .25 * Math.sin(t * 3);
   }
   updateTail(dt) {
     const { c, tp, tv } = this, s = this.sw, seg = this.seg * this.g, n = tp.length, t0 = this.tail[0]; this.fk(t0); this.toWorld(t0.g, tp[0]);
+    if (this.muerta) return this.colaMuerta(dt);
     const back = tA.set(0, 0, -1).applyAxisAngle(UP, this.yaw + this.c.curl * .9 + Math.sin(this.phase * 6.283) * .18 * clamp(this.speed, 0, 1)), g = 14 * dt * dt, sub = Math.min(1, dt * 60);
     for (let i = 1; i < n; i++) {
       const p = tp[i], o = tv[i], low = p.y < this.tailR(i) * 1.6, f = low ? .74 : .95; const vx = (p.x - o.x) * f, vy = (p.y - o.y) * .9, vz = (p.z - o.z) * f; o.copy(p); p.x += vx; p.y += vy - g; p.z += vz;
@@ -151,11 +157,20 @@ export class Animal {
       const r = this.tailR(i) + (this.suelo && !this.treadmill ? this.suelo(b.x, b.z) : this.ground); if (b.y < r) b.y = r; if (this.bounds) { b.x = clamp(b.x, -this.bounds.x, this.bounds.x); b.z = clamp(b.z, -this.bounds.z, this.bounds.z); }
     }
     this.chocaCola?.();
-    this.toWorld(t0.g, tp[0]);
+    this.toWorld(t0.g, tp[0]); this.orientaCola();
+  }
+  orientaCola() {
+    const { tp } = this;
     for (let i = 0; i < this.tail.length; i++) {
       const nd = this.tail[i], d = tB.copy(tp[i + 1]).sub(tp[i]).normalize().applyAxisAngle(UP, -this.yaw), rest = i + 1 < this.tail.length ? tC.copy(this.tail[i + 1].rest).normalize() : tC.set(0, 0, -1);
       qA.setFromUnitVectors(rest, d); nd.b.quaternion.copy(qC.copy(nd.par.q).invert()).multiply(qA); this.fk(nd);
     }
+  }
+  // la cola inerte cae al suelo, que con el cuerpo volcado queda a un lado
+  colaMuerta(dt) {
+    const { tp, s } = this, f = 1 - Math.exp(-7 * dt), q0 = this.tail[0].g, L = this.lado;
+    for (let i = 1; i < tp.length; i++) { const u = Math.min(1, i / 4), e = u * u * (3 - 2 * u); tA.set(q0.x - L * (this.alza() / this.g - this.tailR(i) / this.g) * e * this.roll, q0.y + s * (.10 * Math.sin(i * .55) - .05 * i * .3), q0.z - this.seg * i * .95); tp[i].lerp(this.toWorld(tA, tB), f); this.tv[i].copy(tp[i]); }
+    this.orientaCola();
   }
   tailR(i) { return this.S.tail_r * this.sw * Math.pow(1 - i / this.tp.length, .75) + .006; }
 }

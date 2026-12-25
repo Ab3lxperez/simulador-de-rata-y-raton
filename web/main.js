@@ -4,11 +4,12 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Animal, wrap } from './animal.js';
 import { veinTexture } from './ojos.js';
-import { FUNDADORES, GESTACION, CRECER, MAX_ESPECIE, hijo, pelaje, etapa, parientes } from './familia.js';
+import { FUNDADORES, GESTACION, CRECER, hijo, pelaje, etapa, parientes } from './familia.js';
 import { strandVolume } from './pelaje.js';
 import { crearFisica, esferas, hueco as roce } from './fisica.js';
 import { Camara } from './camara.js';
-import { crearHormigas, HORMIGAS, MAX as MAXH } from './hormigas.js';
+import { crearVida, AFORO } from './vida.js';
+import { crearHormigas, HORMIGAS } from './hormigas.js';
 import { buildWorld, foodFactory, FOODS, HALF } from './mundo.js';
 
 const $ = id => document.getElementById(id), clamp = THREE.MathUtils.clamp, rnd = (a, b) => a + Math.random() * (b - a), dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -40,16 +41,17 @@ function spawn(d) {
   const base = SP[d.kind], a = new Animal(kits[d.kind].gltf, { ...base }, base.look, kits[d.kind].tex);
   Object.assign(a, { id: d.id || d.kind + Date.now().toString(36) + (Math.random() * 1e4 | 0), kind: d.kind, name: d.name, sex: d.sex, genes: d.genes, bio: d.bio, madre: d.madre, padre: d.padre, age: d.edad, base, gmax: d.sex === 'm' ? 1.05 : .97, gest: d.gest || 0, papa: d.papa, celo: d.celo ?? (d.madre ? 8 : 1.5), state: 'Mirando alrededor', stress: 0, trust: 20, free: false, w: 0 });
   a.n = { comida: d.madre ? 80 : 62, agua: 70, energia: 82, higiene: 75, animo: 65, salud: 100 }; a.bounds = { x: HALF.x - .1, z: HALF.z - .1 };
-  a.suelo = (x, z) => Fis.suelo(x, z, a.zona); a.chocaCola = () => Fis.cola(a, list()); a.huella = (x, z) => { if (!a.zona) W.pisar(x, z, .05 + .10 * a.sw, Math.sin(a.yaw), Math.cos(a.yaw)); };
-  a.coat(a.genes); scene.add(a.group); A[a.id] = a; crecer(a); a.w = a.S.g; quality(a); crecer(a); a.place(d.x || 0, d.z || 0, d.yaw || 0); return a;
+  a.suelo = (x, z) => Fis.suelo(x, z, a.zona); a.chocaCola = () => Fis.cola(a, todos()); a.huella = (x, z) => { if (!a.zona) W.pisar(x, z, .05 + .10 * a.sw, Math.sin(a.yaw), Math.cos(a.yaw)); };
+  a.coat(a.genes); scene.add(a.group); A[a.id] = a; vida.nace(a, d); crecer(a); a.w = a.S.g; quality(a); crecer(a); a.place(d.x || 0, d.z || 0, d.yaw || 0); return a;
 }
 function crecer(a) {                                    // aplica el tamaño y las aptitudes que tocan por edad
-  const b = clamp(a.bio, 0, 1), g = THREE.MathUtils.lerp(BASE[a.kind], a.gmax, 1 - (1 - b) ** 1.5), S = a.S, B = a.base, w0 = S.g; a.grow(g, b);
+  const b = clamp(a.bio, 0, 1), g = THREE.MathUtils.lerp(BASE[a.kind], a.gmax, 1 - (1 - b) ** 1.5) * (1 + .12 * (a.gob || 0)), S = a.S, B = a.base, w0 = S.g; a.grow(g, b);
   S.reach = B.reach * g; S.r = B.r * g; S.walk = B.walk * (.35 + .65 * g); S.run = B.run * (.35 + .65 * g); S.eat = B.eat * (.45 + .55 * g); S.g = B.g * g ** 2.6; if (a.w) a.w *= S.g / w0;
 }
+let vida; const todos = () => vida.muertos.length ? [...list(), ...vida.muertos] : list();
 let Fis, horm, lupa = null; const TRAY = [HORMIGAS, ...FOODS], TECLA = [...FOODS, HORMIGAS]; let cuantas = 10;
 const NADIE = { pos: new THREE.Vector3(99, 0, 99), S: { r: 0 }, free: true, speed: 0, sw: 1, act: null };
-const adulto = a => a.bio >= 1, nido = a => a.bio < .28, crias = m => list().filter(c => c.madre === m.id && nido(c)), near = (a, f) => list().filter(o => o !== a && f(o)).sort((x, y) => dist(a.pos, x.pos) - dist(a.pos, y.pos))[0];
+const adulto = a => a.bio >= 1, nido = a => a.bio < .28, crias = m => list().filter(c => (c.nodriza || c.madre) === m.id && nido(c)), near = (a, f) => list().filter(o => o !== a && f(o)).sort((x, y) => dist(a.pos, x.pos) - dist(a.pos, y.pos))[0];
 Object.defineProperties(Animal.prototype, { other: { get() { return near(this, o => !o.free) || near(this, () => true) || NADIE; } }, rival: { get() { return near(this, o => o.kind !== this.kind && adulto(o)) || near(this, o => o.kind !== this.kind) || NADIE; } } });
 
 async function init() {
@@ -58,10 +60,11 @@ async function init() {
   W = buildWorld(scene, renderer, T, low); makeFood = foodFactory(T);
   Fis = crearFisica(W); const venas = veinTexture(); kits = { rata: { gltf: g1, tex: { pelt: T.ratfur, skin: T.skin, tail: T.tail, strand, venas } }, raton: { gltf: g2, tex: { pelt: T.mousefur, skin: T.skin, tail: T.tail, strand, venas } } };
   horm = crearHormigas({ scene, gltf: g3, W, Fis, foods, list, remove, log: s => log(s), color: CRUMB, art, chillido: a => squeak(a, .7) });
+  vida = crearVida({ A, list, scene, go, pose, wait, face, interrupt, squeak, log: s => log(s), spawn, crecer, refrescar, store, freeSpot, crumb, foods, Fis, crias, adulto, nido, parientes, alMorir: a => { if (follow === a) setFollow(null); } });
   for (const f of Object.values(FUNDADORES)) spawn(f);
   home(); detail(alto); restore(); buildUI(); $('carga').remove(); document.body.classList.add('lista'); renderer.setAnimationLoop(frame);
   for (const [id, x, z] of born ? [] : [['pienso', .3, .4], ['pipas', 2.0, 2.4]]) drop(FOODS.find(f => f.id === id), x, z, .4);
-  window.__sim = { horm, verHormiga, give, HORMIGAS, setFollow, get Fis() { return Fis; }, esferas, draw, post, detail, spawn, hijo, crecer, refrescar, list, FUNDADORES, solo(...ids) { for (const k in A) if (!ids.includes(k)) { scene.remove(A[k].group); delete A[k]; } }, fam: { cortejo, parto, amamantar, enNido }, A, W, foods, cam, orbit, drop, FOODS, renderer, scene, step, setClock: h => clock = h, setSpeed: v => speed = v, getClock: () => clock, set: (a, g) => { a.act = g; }, acts: { eat, drink, sleep, groom, wheel: runWheel, rear } };
+  window.__sim = { vida, todos, horm, verHormiga, give, HORMIGAS, setFollow, get Fis() { return Fis; }, esferas, draw, post, detail, spawn, hijo, crecer, refrescar, list, FUNDADORES, solo(...ids) { for (const k in A) if (!ids.includes(k)) { scene.remove(A[k].group); delete A[k]; } }, fam: { cortejo, parto, amamantar, enNido }, A, W, foods, cam, orbit, drop, FOODS, renderer, scene, step, setClock: h => clock = h, setSpeed: v => speed = v, getClock: () => clock, set: (a, g) => { a.act = g; }, acts: { eat, drink, sleep, groom, wheel: runWheel, rear } };
 }
 
 // ---------- comida ----------
@@ -111,10 +114,10 @@ function* go(a, tgt, { run = false, stop = .1, max = 14, ghost = false, con = nu
     const av = dist(a.pos, g0) + (g !== g0 ? 9 + d : 0); if (av < best - .05) { best = av; stuck = 0; } else if ((stuck += dt) > 2.6) { a.speed = 0; yield* recular(a); return false; }
     let dx = (g.x - a.pos.x) / d, dz = (g.z - a.pos.z) / d;
     if (!ghost && !za && !(zg && (g === g0 || d < 1))) for (const o of W.obstacles) { if (g.id && g.id === o.id) continue; const ox = a.pos.x - o.x, oz = a.pos.z - o.z, od = Math.hypot(ox, oz) || .01, R = o.r + S.r + .35; if (od < R && d > .3) { const k = (R - od) / .45, sg = lado(a, o, ox * dz - oz * dx); dx += ox / od * k + -oz / od * -sg * k * .9; dz += oz / od * k + ox / od * -sg * k * .9; } }
-    if (a.esf) { const m = a.esf[5]; for (const o of list()) { if (o === a || o === con || !o.esf || dist(a.pos, o.pos) > 2.4) continue; let bd = 9, q; for (const f of o.esf) { const k = Math.hypot(m.wx - f.wx, m.wz - f.wz) - f.r; if (k < bd) { bd = k; q = f; } } const R = .42 * a.sw + .12; if (bd > R || d < bd) continue; const k = (R - bd) / R * 1.6, ox = m.wx - q.wx, oz = m.wz - q.wz, od = Math.hypot(ox, oz) || .01, sg = lado(a, o, ox * dz - oz * dx); dx += ox / od * k * .8 + oz / od * sg * k; dz += oz / od * k * .8 - ox / od * sg * k; } }   // rodea a los demás por el lado libre
+    if (a.esf) { const m = a.esf[5]; for (const o of todos()) { if (o === a || o === con || !o.esf || dist(a.pos, o.pos) > 2.4) continue; let bd = 9, q; for (const f of o.esf) { const k = Math.hypot(m.wx - f.wx, m.wz - f.wz) - f.r; if (k < bd) { bd = k; q = f; } } const R = .42 * a.sw + .12; if (bd > R || d < bd) continue; const k = (R - bd) / R * 1.6, ox = m.wx - q.wx, oz = m.wz - q.wz, od = Math.hypot(ox, oz) || .01, sg = lado(a, o, ox * dz - oz * dx); dx += ox / od * k * .8 + oz / od * sg * k; dz += oz / od * k * .8 - ox / od * sg * k; } }   // rodea a los demás por el lado libre
     const e = wrap(Math.atan2(dx, dz) - a.yaw); a.yaw += clamp(e, -1, 1) * Math.min(1, (run ? 9 : 5.5) * dt);
     burst -= dt; if (!run && burst < -.5) burst = rnd(1.2, 3.5); const stopgo = !run && burst < 0 && d > 1.2; a.p.sniff = stopgo ? 1 : .3;
-    const want = (stopgo ? 0 : run ? S.run : S.walk) * clamp(1.25 - Math.abs(e) * .9, .12, 1) * clamp(d / (.5 * S.scale + .1), .35, 1) * (a.n.salud < 30 ? .5 : 1); a.speed += (want - a.speed) * Math.min(1, 9 * dt); a.p.lookYaw = clamp(e * .6, -.5, .5); }
+    const want = (stopgo ? 0 : run ? S.run : S.walk) * clamp(1.25 - Math.abs(e) * .9, .12, 1) * clamp(d / (.5 * S.scale + .1), .35, 1) * (a.n.salud < 30 ? .5 : 1) * a.vel; a.speed += (want - a.speed) * Math.min(1, 9 * dt); a.p.lookYaw = clamp(e * .6, -.5, .5); }
   a.speed = 0; return false;
 }
 const smell = (a, f) => (f.horm && a.n.comida > 30 ? 1 / (1 + f.horm * .22) : 1) * (f.by && f.by !== a ? .3 : 1) * f.def.like[a.kind] / (1 + dist(a.pos, f) * .18);
@@ -132,13 +135,13 @@ function* eat(a, f) {
     a.speed = 0; pose(a, { sit: 1, hold: 1 }); yield* wait(.45); f.mouth = false;
   }
   a.state = `Come ${art(f.def)}`; let bite = 0, noisy = 0, spin = 0;
-  while (f.left > 0 && a.n.comida < 99.5 && !f.gone) { const dt = yield; pose(a, canHold ? { sit: 1, hold: 1, chew: 1, sniff: .2 } : { down: 1, chew: 1, crouch: .2, sniff: .2 }); if (!canHold) face(a, f.x, f.z, dt);
+  let gula = f.def.fat >= 1.2 ? 7 : 0; while (f.left > 0 && (a.n.comida < 99.5 || (gula -= .025) > 0) && !f.gone) { const dt = yield; pose(a, canHold ? { sit: 1, hold: 1, chew: 1, sniff: .2 } : { down: 1, chew: 1, crouch: .2, sniff: .2 }); if (!canHold) face(a, f.x, f.z, dt);
     bite = a.S.eat * (3.6 + (a.kind === 'raton' ? 1.4 : 0)) / f.def.kcal * dt; f.left -= bite; feed(a, f.def, Math.min(bite, 1)); noisy -= dt; if (noisy < 0) { noisy = rnd(.16, .4); crumb(a.mouthW, CRUMB[f.def.id]); crunch(a); } }
   f.held = null; f.by = null; if (f.left <= .02) { remove(f); a.trust = Math.min(100, a.trust + 2.5); log(`${a.name} se ha terminado ${art(f.def)}.`); } else { f.rest = false; f.v.set(0, 0, 0); f.w.set(0, 0, 0); }
   pose(a, { sit: .6, groom: .8 }); a.state = 'Se relame'; yield* wait(1.4);
 }
 const art = d => ({ queso: 'el queso', manzana: 'la manzana', nuez: 'la nuez', pipas: 'la pipa', pienso: 'el pienso', arandanos: 'el arándano' })[d.id];
-function feed(a, d, part) { const k = d.kcal * part / a.S.eat * (a.kind === 'raton' ? 1 : 1.25), n = a.n; n.comida = Math.min(100, n.comida + k); n.agua = Math.min(100, n.agua + d.water * part / a.S.eat * .7); n.animo = Math.min(100, n.animo + d.mood * part); n.salud = clamp(n.salud + d.health * part, 0, 100); a.w += a.S.g * .0004 * k * d.fat * (n.comida > 75 ? 1.6 : .8); }
+function feed(a, d, part) { const k = d.kcal * part / a.S.eat * (a.kind === 'raton' ? 1 : 1.25), n = a.n; n.comida = Math.min(100, n.comida + k); n.agua = Math.min(100, n.agua + d.water * part / a.S.eat * .7); n.animo = Math.min(100, n.animo + d.mood * part); n.salud = clamp(n.salud + d.health * part, 0, 100); a.w += a.S.g * .0004 * k * d.fat * (n.comida > 75 ? 3.2 : a.w < .92 * a.S.g ? 2.4 : .8); }
 function safeSpot(a) { let b = null, bs = -1; for (let i = 0; i < 14; i++) { const c = freeSpot(a), s = dist(c, a.rival.pos) - dist(c, a.pos) * .3; if (s > bs) { bs = s; b = c; } } return b; }
 function freeSpot(a) { for (let i = 0; i < 30; i++) { const c = { x: rnd(-5.1, 5.1), z: rnd(-3.1, 3.1) }; if (W.obstacles.every(o => dist(c, o) > o.r + a.S.r + .3)) return c; } return { x: 0, z: 1 }; }
 function* drink(a) { // busca un hueco libre alrededor del bebedero
@@ -179,8 +182,7 @@ function* sleep(a) {
 
 // ---------- reproducción ----------
 const lista = f => f.sex === 'h' && adulto(f) && !f.gest && f.celo <= 0 && !f.asleep && !f.free && f.n.comida > 40 && f.n.agua > 30 && f.n.energia > 28 && f.n.salud > 60 && f.n.animo > 45;
-const hueco = k => MAX_ESPECIE - list().filter(a => a.kind === k).length - list().filter(a => a.kind === k && a.gest).length * 2;
-const novia = m => m.sex === 'm' && adulto(m) && m.n.salud > 60 && hueco(m.kind) >= 2 && list().find(f => f.kind === m.kind && lista(f) && !parientes(m, f) && !f.pareja);
+const novia = m => m.sex === 'm' && adulto(m) && m.n.salud > 60 && list().find(f => f.kind === m.kind && lista(f) && !parientes(m, f) && !f.pareja);
 function* cortejo(m, f) {
   m.state = `Corteja a ${f.name}`; m.pareja = f; f.pareja = m; pose(m, { sniff: 1, ears: .4 }); let ok = false;
   try {
@@ -192,7 +194,7 @@ function* cortejo(m, f) {
 }
 function* dejarse(f, m) { let t = 0; f.juntos = false; while (f.pareja === m && t < 24) { if (f.corre) { f.state = 'Se hace de rogar'; yield* go(f, f.corre, { run: true, stop: .4, max: 3 }); f.corre = null; } const dt = yield; t += dt; f.speed = 0; f.state = f.juntos ? `Se acurruca con ${m.name}` : 'Se deja cortejar'; face(f, m.pos.x, m.pos.z, dt); pose(f, f.juntos ? { crouch: .5, blink: .6, fold: .3 } : { sniff: 1 }); } }
 function* parto(f) {
-  if (!f.free) { f.state = 'Busca el nido'; pose(f); yield* entrar(f); } f.state = 'Está de parto'; pose(f, { crouch: .7, curl: .45, down: .5, blink: .35 }); f.asleep = false; const papa = A[f.papa] || { id: f.papa, genes: f.genes }, k = clamp(2 + Math.random() * 2.2 | 0, 1, Math.max(1, MAX_ESPECIE - list().filter(a => a.kind === f.kind).length)); let n = 0; f.gest = 0; f.celo = 60;
+  if (!f.free) { f.state = 'Busca el nido'; pose(f); yield* entrar(f); } f.state = 'Está de parto'; pose(f, { crouch: .7, curl: .45, down: .5, blink: .35 }); f.asleep = false; const papa = A[f.papa] || { id: f.papa, genes: f.genes }, k = 2 + Math.random() * (f.obeso + f.flaco > .5 ? 1.2 : 3.4) | 0; let n = 0; f.gest = 0; f.celo = 36;
   for (let i = 0; i < k; i++) { yield* wait(1.6); const c = spawn(hijo(f, papa, list().map(a => a.name))), h = lecho(c); c.place(h.x, h.z, h.yaw); c.free = true; c.cria = true; c.casa = h; squeak(c, .4); n++; }
   log(`${f.name} ha tenido ${n === 1 ? 'una cría' : n + ' crías'}.`); refrescar(); store(); yield* amamantar(f);
 }
@@ -248,6 +250,8 @@ function choose(a) {
   const n = a.n, R = () => rnd(.75, 1.25), C = [], night = 1 - day; const f = foods.filter(f => !f.held && !f.gone && f.o.position.y < .5 && !(f.miss?.[a.kind] > a.t)).sort((x, y) => smell(a, y) - smell(a, x))[0];
   if (n.salud < 6) { if (n.agua < 20 && (n.agua <= n.comida || !f)) return drink(a); if (f && n.comida < 60) return eat(a, f); return faint(a); }
   if (f && n.comida < 94) C.push([(100 - n.comida) * 1.15 * smell(a, f) + (f.age < 8 ? 22 : 0) + 6, () => eat(a, f)]);
+  if (f && n.comida >= 94 && f.def.fat >= 1.2) C.push([rnd(4, 30) * f.def.fat / 1.5, () => eat(a, f)]);       // golosinas: comen sin hambre
+  vida.opciones(a, C);
   if (horm.n && adulto(a) && !((a.caza ??= a.t + rnd(10, 60)) > a.t) && horm.presa(a, 2.2)) C.push([rnd(14, 46) + (100 - n.comida) * .3, () => cazar(a)]);
   C.push([(100 - n.agua) ** 1.25 * .42 * R(), () => drink(a)], [(100 - n.energia) ** 1.3 * .30 * (1 + .5 * day) * R(), () => sleep(a)], [(100 - n.higiene) * .62 * R() + rnd(0, 14), () => groom(a)], [rnd(14, 34) * (.8 + .4 * night), () => explore(a)], [rnd(4, 26), () => idle(a)], [rnd(2, 22), () => rear(a)]);
   const hijos = crias(a), fam = !adulto(a) && A[a.madre], ami = list().filter(b => b !== a && !b.asleep && !b.free), p = novia(a);
@@ -262,12 +266,12 @@ function interrupt(a, g) { a.act?.return?.(); if (a.treadmill || W.ocupada === a
 
 // ---------- metabolismo: h = horas simuladas transcurridas ----------
 function live(a, h) {
-  const n = a.n, act = a.asleep ? .5 : 1 + clamp(a.speed / a.S.run, 0, 1) * .9, m = (a.kind === 'raton' ? 1.3 : 1) * (a.gest ? 1.25 : 1) * (nido(a) ? 1.5 : adulto(a) ? 1 : 1.15) * Math.sqrt(4 / Math.max(4, list().length));   // en familia numerosa gastan menos: menos trabajo para quien les da de comer
-  n.comida = Math.max(0, n.comida - 2.6 * act * m * h); n.agua = Math.max(0, n.agua - 4 * act * h); n.energia = clamp(n.energia + (a.asleep ? 17 : -5.0 * act) * h, 0, 100); n.higiene = Math.max(nido(a) ? 60 : 0, n.higiene - 5 * h); if (nido(a)) { n.energia = 90; n.agua = Math.max(n.agua, 30); n.salud = Math.max(n.salud, 40); }
+  const n = a.n, act = a.asleep ? .5 : 1 + clamp(a.speed / a.S.run, 0, 1) * .9, m = (a.kind === 'raton' ? 1.3 : 1) * (a.gest ? 1.25 : 1) * (nido(a) ? 1.5 : adulto(a) ? 1 : 1.15) * Math.max(.62, Math.sqrt(4 / Math.max(4, list().length)));   // en familia numerosa gastan menos: menos trabajo para quien les da de comer
+  n.comida = Math.max(0, n.comida - 2.6 * act * m * h); n.agua = Math.max(0, n.agua - 4 * act * h); n.energia = clamp(n.energia + (a.asleep ? 17 : -5.0 * act) * h, 0, 100); n.higiene = Math.max(nido(a) ? 60 : 0, n.higiene - 5 * h); if (nido(a) && A[a.nodriza || a.madre]) { n.energia = 90; n.agua = Math.max(n.agua, 30); n.salud = Math.max(n.salud, 40); }
   if (a.bio < 1) { const b0 = a.bio; a.bio = Math.min(1, a.bio + h / 24 / CRECER * (n.comida > 20 ? 1 : .4)); a.age += h / 24 * 15; if ((a.crec = (a.crec || 0) + h) > .15 || a.bio === 1) { a.crec = 0; crecer(a); } if (b0 < 1 && a.bio === 1) { log(`${a.name} ya es adult${o_a(a)}.`); refrescar(); } }
   if (a.gest) a.gest = Math.min(GESTACION, a.gest + h / 24); else if (a.celo > 0) a.celo -= h; n.animo = clamp(n.animo + (n.comida > 40 && n.agua > 40 ? .3 : -3.5) * h, 0, 100);
-  const bad = (n.comida < 8) + (n.agua < 8) * 1.4; n.salud = clamp(n.salud + (bad ? -5 * bad : n.comida > 35 && n.agua > 35 ? 2.4 : 0) * h, 0, 100);
-  a.w += a.S.g * h * (n.comida < 25 ? -.006 : -.0012 * act * (a.w / a.S.g) ** 2); a.w = clamp(a.w, a.S.g * .72, a.S.g * 1.7); a.fat = clamp((a.w / a.S.g - 1) * 1.6, -.45, 1) + a.gest / GESTACION * 1.15; a.age += h / 24; a.stress = Math.max(0, a.stress - h);
+  const bad = (n.comida < 8) + (n.agua < 8) * 1.4; n.salud = clamp(n.salud + (bad ? -4 * bad : n.comida > 35 && n.agua > 35 ? 2.4 : 0) * h, 0, 100);
+  a.w += a.S.g * h * (n.comida < 8 ? -.020 : n.comida < 25 ? -.010 : -.0012 * act * (a.w / a.S.g) ** 1.6); a.w = clamp(a.w, a.S.g * .56, a.S.g * 2.5); vida.cuerpo(a, h); a.age += h / 24; a.stress = Math.max(0, a.stress - h);
 }
 
 // ---------- bucle ----------
@@ -275,7 +279,7 @@ const sv = new THREE.Vector3(), tv = new THREE.Vector3(), clk = new THREE.Clock(
 const MOT = { 0: 0, 1: 1, 4: 1.7, 12: 3 };
 function step(real) {
   const mot = MOT[speed]; if (!mot) return; const h = real * speed / 60; clock = (clock + h) % 24; day = W.sky(clock); const total = real * mot, N = Math.ceil(total / .025), dt = total / N; scene.updateMatrixWorld(); cam.updateMatrixWorld(); sv.copy(W.sun.position).normalize().transformDirection(cam.matrixWorldInverse);
-  for (let i = 0; i < N; i++) { physFood(dt); if (horm.n) horm.paso(dt);
+  for (let i = 0; i < N; i++) { physFood(dt); if (horm.n || horm.cria.length) horm.paso(dt);
     for (const a of list()) {
       if (a.kind === 'raton' && !a.asleep && !a.free && a.stress < .3 && a.n.salud > 6 && !a.act?.fl && a.rival.speed > 2 && dist(a.pos, a.rival.pos) < 1.9 && rnd(0, 1) < dt * 5 * (1 - a.trust / 110)) { const g = flee(a); g.fl = 1; interrupt(a, g); }
       if (a.mord && a.picor > .7 && !a.free && !a.cria && a.act && !a.act.ho && a.n.salud > 6) { const g = picada(a); g.ho = 1; interrupt(a, g); }
@@ -283,11 +287,11 @@ function step(real) {
       { let dw = a.yaw - w0; if (a.ew && dw * a.ew < 0) dw *= 1 - .9 * Math.min(1, Math.abs(a.ew) * 1.6); a.gira = a.treadmill ? dw / dt : (a.gira || 0) + (dw / dt - (a.gira || 0)) * (1 - Math.exp(-dt / .07)); a.yaw = w0 + a.gira * dt; }           // no gira contra el cuerpo que toca
       if (!a.treadmill) { let vx = Math.sin(a.yaw) * a.speed, vz = Math.cos(a.yaw) * a.speed; const cn = vx * (a.ex || 0) + vz * (a.ez || 0); if (cn < 0) { const e2 = Math.max(.05, a.ex * a.ex + a.ez * a.ez), c = cn / e2 * Math.min(1, Math.sqrt(e2) * 1.4); vx -= c * a.ex; vz -= c * a.ez; } a.pos.x += vx * dt; a.pos.z += vz * dt; const z = Fis.zona(a.pos.x, a.pos.z); a.zona = a.kind === 'raton' && z !== 'tronco' ? z : ''; a.pos.y += (a.suelo(a.pos.x, a.pos.z) - a.pos.y) * Math.min(1, 12 * dt); a.ground = a.pos.y; a.belt.set(0, 0, 0); }
     }
-    const L = list(); for (const a of L) if (!a.esf) { a.update(1e-3, sv); esferas(a); } Fis.resolver(L, dt);
+    const L = list(); for (const a of L) if (!a.esf) { a.update(1e-3, sv); esferas(a); } Fis.resolver(todos(), dt); for (const a of vida.muertos) { a.pos.y += (Fis.suelo(a.pos.x, a.pos.z) - a.pos.y) * Math.min(1, 12 * dt); a.ground = a.pos.y; a.update(dt, sv); esferas(a); }
     for (const a of L) { a.prieto = Math.max(0, (a.prieto || 0) - dt); a.apr = (a.apr || 1) + ((a.prieto ? .62 : 1) - (a.apr || 1)) * Math.min(1, 3 * dt); a.quieto = !a.speed; a.update(dt, sv); esferas(a);
       for (const f of foods) if (f.held === a) { f.o.position.lerp(f.mouth ? a.mouthW : tv.copy(a.handMid).lerp(a.mouthW, .35), Math.min(1, 14 * dt)); f.o.rotation.y += dt * .6; }
     } }
-  for (const a of list()) live(a, h); W.polvo(performance.now() / 1000, day);
+  for (const a of list()) live(a, h); vida.revisa(); vida.cadaveres(total, h); vida.llegadas(h); W.polvo(performance.now() / 1000, day);
 }
 function frame() {
   const real = Math.min(clk.getDelta(), .08); step(real);
@@ -315,14 +319,14 @@ function quality(a) { a.setStrands(alto ? (a.kind === 'rata' ? 210000 : 130000) 
 function detail(on) { alto = on; for (const a of list()) { quality(a); crecer(a); } resize(); const b = $('detalle'); b.setAttribute('aria-pressed', on); }
 function draw() {
   // reparto de calidad: detalle completo para los que más se ven; los que quedan fuera del encuadre no se dibujan
-  cam.updateMatrixWorld(); vis.setFromProjectionMatrix(pvm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const cola = list().map(a => [a, cam.position.distanceTo(a.pos)]).sort((x, y) => x[1] / x[0].sw - y[1] / y[0].sw); let i = 0;
-  for (const [a, d] of cola) { bola.center.copy(a.pos).y += .4 * a.sw; bola.radius = 2.2 * a.sw; if (!(a.group.visible = vis.intersectsSphere(bola))) continue; const pr0 = i++ < 3 ? 1 : i < 7 ? .5 : .3;  if (alto) a.setShells(pr0 < 1 || d / a.sw > 13 ? 8 : 14); a.U.uFot.value = (a.U.uFot.value + 1) % 32; a.U.uPix.value = 2 * Math.tan(cam.fov * Math.PI / 360) / (alto ? post.sy : renderer.domElement.height); a.lod(d, frac * pr0, a.U.uPix.value); }
+  cam.updateMatrixWorld(); vis.setFromProjectionMatrix(pvm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const cola = todos().map(a => [a, cam.position.distanceTo(a.pos)]).sort((x, y) => x[1] / x[0].sw - y[1] / y[0].sw); let i = 0;
+  for (const [a, d] of cola) { bola.center.copy(a.pos).y += .4 * a.sw; bola.radius = 2.2 * a.sw; if (!(a.group.visible = vis.intersectsSphere(bola))) continue; const pr0 = i++ < 3 ? 1 : i < 7 ? .5 : i < 12 ? .3 : .16;  if (alto) a.setShells(pr0 < .2 ? 5 : pr0 < 1 || d / a.sw > 13 ? 8 : 14); a.U.uFot.value = (a.U.uFot.value + 1) % 32; a.U.uPix.value = 2 * Math.tan(cam.fov * Math.PI / 360) / (alto ? post.sy : renderer.domElement.height); a.lod(d, frac * pr0, a.U.uPix.value); }
   const HV = horm.dibuja(cam, 2 * Math.tan(cam.fov * Math.PI / 360) / (alto ? post.sy : renderer.domElement.height));
   if (!alto) return renderer.render(scene, cam);
   // enfoque: el animal seguido o el más centrado, con el cuerpo entero (y sus vecinos próximos) dentro de la zona nítida
   cam.updateMatrixWorld(); sunV.copy(W.sun.position).normalize().transformDirection(cam.matrixWorldInverse); let suj = null, best = 1e9; const z = a => -tv.copy(a.pos).setY(a.pos.y + .4 * a.sw).applyMatrix4(cam.matrixWorldInverse).z;
   for (const a of list()) { if (!a.group.visible) continue; const d = z(a), c = Math.hypot(tv.x, tv.y) / d + (follow === a ? -9 : 0) - .5 * a.sw / d; if (d > .2 && c < best) { best = c; suj = a; } }
-  const zo = -tv.copy(orbit.target).applyMatrix4(cam.matrixWorldInverse).z, zs = suj ? z(suj) : zo, m = suj ? 1.3 * suj.sw : .5; let n0 = zs - m, n1 = zs + m; for (const a of list()) if (a.group.visible) { const d = z(a); if (d > zs * .6 && d < zs * 1.7) { n0 = Math.min(n0, d - 1.3 * a.sw); n1 = Math.max(n1, d + 1.3 * a.sw); } }
+  const zo = -tv.copy(orbit.target).applyMatrix4(cam.matrixWorldInverse).z, zs = suj ? z(suj) : zo, m = suj ? 1.3 * suj.sw : .5; let n0 = zs - m, n1 = zs + m; for (const a of todos()) if (a.group.visible) { const d = z(a); if (d > zs * .6 && d < zs * 1.7) { n0 = Math.min(n0, d - 1.3 * a.sw); n1 = Math.max(n1, d + 1.3 * a.sw); } }
   if (lupa) { const d = -tv.copy(lupa.pos).applyMatrix4(cam.matrixWorldInverse).z; n0 = d - .8 * lupa.L; n1 = d + .9 * lupa.L; }
   n0 = Math.max(.1, n0); if (!banda.y || post.n < 2) banda.set(n0, n1); else { banda.x += (n0 - banda.x) * .15; banda.y += (n1 - banda.y) * .15; }
   post.mover([...cola.map(q => q[0]), ...HV]); post.render(scene, cam, banda, sunV, performance.now() / 1000);
@@ -331,7 +335,7 @@ function draw() {
 // ---------- interfaz ----------
 const BARS = [['comida', 'Saciedad'], ['agua', 'Agua'], ['energia', 'Energía'], ['higiene', 'Higiene'], ['animo', 'Ánimo'], ['salud', 'Salud']];
 function buildUI() {
-  for (const k of ['rata', 'raton']) { const f = $('f-' + k); f.querySelector('.fam').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; sel0[k] = b.dataset.id; if (follow && follow.kind === k) setFollow(A[sel0[k]]); refrescar(); }); f.querySelector('.mas').addEventListener('click', e => { const on = f.classList.toggle('abierta'); e.currentTarget.setAttribute('aria-expanded', on); }); f.querySelector('.adoptar').addEventListener('click', () => adoptar(A[sel0[k]])); }
+  for (const k of ['rata', 'raton']) { const f = $('f-' + k); f.querySelector('.fam').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; sel0[k] = b.dataset.id; if (follow && follow.kind === k) setFollow(A[sel0[k]]); refrescar(); }); f.querySelector('.mas').addEventListener('click', e => { const on = f.classList.toggle('abierta'); e.currentTarget.setAttribute('aria-expanded', on); }); f.querySelector('.adoptar').addEventListener('click', () => A[sel0[k]] ? adoptar(A[sel0[k]]) : vida.pareja(k)); }
   refrescar(); for (const k of ['rata', 'raton']) $('f-' + k).querySelector('.barras').innerHTML = BARS.map(([b, l]) => `<div class="b" role="meter" aria-label="${l}" aria-valuemin="0" aria-valuemax="100" data-b="${b}"><span>${l}</span><i><u></u></i></div>`).join('');
   const r2 = new THREE.WebGLRenderer({ alpha: true, antialias: true }); r2.setSize(144, 144); r2.toneMapping = THREE.ACESFilmicToneMapping; const s2 = new THREE.Scene(), c2 = new THREE.PerspectiveCamera(28, 1, .1, 20), l2 = new THREE.DirectionalLight(0xffffff, 3.2); l2.position.set(-2, 4, 3); s2.add(l2, new THREE.HemisphereLight(0xffffff, 0xb08a60, 2.2));
   $('bandeja').innerHTML = TRAY.map((f, i) => `<button type="button" data-f="${f.id}" aria-pressed="false" title="${f.note} (tecla ${TECLA.indexOf(f) + 1})"><img alt="" draggable="false"><b>${f.name}</b></button>`).join('');
@@ -341,19 +345,19 @@ function buildUI() {
   addEventListener('pointermove', e => { if (!drag) return; if (!drag.on && drag.y - e.clientY > 26) { drag.on = true; const g = $('fantasma'); g.src = $('bandeja').querySelector(`[data-f=${drag.f.id}] img`).src; g.hidden = false; } if (drag.on) $('fantasma').style.transform = `translate(${e.clientX - 36}px,${e.clientY - 36}px)`; });
   const end = e => { if (drag?.on) { $('fantasma').hidden = true; const p = hit(e.clientX, e.clientY); if (e.type === 'pointerup' && p) give(drag.f, p); drag.used = true; } const d = drag; setTimeout(() => { if (drag === d) drag = null; }); }; addEventListener('pointerup', end); addEventListener('pointercancel', end);
   $('bandeja').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !drag?.used) pickFood(b.dataset.f); });
-  addEventListener('keydown', e => { if (e.target.closest?.('button') && (e.key === ' ' || e.key === 'Enter')) return; const i = +e.key - 1; if (TECLA[i]) pickFood(TECLA[i].id); else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (sel) give(sel, freeSpot(A.rata)); } else if (e.key === 'Escape') { sel = null; setFollow(null); showSel(); } });
+  addEventListener('keydown', e => { if (e.target.closest?.('button') && (e.key === ' ' || e.key === 'Enter')) return; const i = +e.key - 1; if (TECLA[i]) pickFood(TECLA[i].id); else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (sel) give(sel, freeSpot(list()[0] || NADIE)); } else if (e.key === 'Escape') { sel = null; setFollow(null); showSel(); } });
   let dn = null; const cv = renderer.domElement; cv.addEventListener('pointerdown', e => dn = { x: e.clientX, y: e.clientY, t: performance.now() });
   cv.addEventListener('pointerup', e => { if (!dn || Math.hypot(e.clientX - dn.x, e.clientY - dn.y) > 7 || performance.now() - dn.t > 500) return; const a = hitAnimal(e.clientX, e.clientY); if (!sel && horm.n) { aim(e.clientX, e.clientY); let b = null, bd = 1; for (const h of horm.lista) { const q = ray.ray.distanceToPoint(h.pos) / Math.max(.6 * h.L, .014 * cam.position.distanceTo(h.pos)); if (h.group.visible && q < bd) { bd = q; b = h; } } if (b && (!a || b.vic === a || cam.position.distanceTo(b.pos) < cam.position.distanceTo(a.pos))) return verHormiga(b); } if (a && !sel) return pet(a); const p = hit(e.clientX, e.clientY); if (sel && p) give(sel, p); else if (!sel) hint('Elige primero un alimento de la bandeja.'); });
   $('cuantas').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { cuantas = +b.dataset.n; showSel(); } });
   $('verh').addEventListener('click', () => verHormiga(otraHormiga())); $('quitah').addEventListener('click', () => { const l = lupa; horm.vaciar(); if (l) setFollow(null); paint(); log('Las hormigas ya no están en el terrario.'); store(); });
-  $('ritmo').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { speed = +b.dataset.v; showSpeed(); } }); $('sonido').addEventListener('click', e => { sound = !sound; e.currentTarget.setAttribute('aria-pressed', sound); if (sound) { audio(); squeak(A.raton, .6); } });
+  $('ritmo').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { speed = +b.dataset.v; showSpeed(); } }); $('sonido').addEventListener('click', e => { sound = !sound; e.currentTarget.setAttribute('aria-pressed', sound); if (sound) { audio(); list()[0] && squeak(list()[0], .6); } });
   $('detalle').addEventListener('click', () => { frac = 1; tuned = 0; detail(!alto); try { localStorage.setItem(KEY + '-detalle', alto ? 'alto' : 'ligero'); } catch { } });
   for (const k of ['rata', 'raton']) $('f-' + k).querySelector('.seguir').addEventListener('click', () => { const a = A[sel0[k]]; setFollow(follow === a ? null : a); }); $('todo').addEventListener('click', () => setFollow(null)); showSpeed(); paint();
 }
-const give = (f, p) => { if (f === HORMIGAS) { const k = horm.lanzar(p.x, p.z, cuantas); paint(); return log(k ? f.note : `Ya hay ${MAXH} hormigas: no caben más.`); } drop(f, p.x, p.z); for (const a of Object.values(A)) if (!a.asleep && a.act && /Observa|Olfatea|Explora|alza/.test(a.state)) interrupt(a, null); log(f.note); };
+const give = (f, p) => { if (f === HORMIGAS) { const k = horm.lanzar(p.x, p.z, cuantas); paint(); return log(f.note); } drop(f, p.x, p.z); for (const a of Object.values(A)) if (!a.asleep && a.act && /Observa|Olfatea|Explora|alza/.test(a.state)) interrupt(a, null); log(f.note); };
 const showSel = () => { for (const b of $('bandeja').children) b.setAttribute('aria-pressed', b.dataset.f === sel?.id); document.body.classList.toggle('eligiendo', !!sel); document.body.classList.toggle('lanzando', sel === HORMIGAS); for (const b of $('cuantas').children) b.setAttribute('aria-pressed', +b.dataset.n === cuantas); hint(sel ? sel === HORMIGAS ? `Toca el terreno para lanzar ${cuantas === 1 ? 'una hormiga' : cuantas + ' hormigas'}.` : `Toca el serrín para soltar: ${sel.name.toLowerCase()}.` : 'Elige un alimento o las hormigas y suéltalos en el terrario. Toca un animal para acariciarlo.'); };
 const showSpeed = () => { for (const b of $('ritmo').children) b.setAttribute('aria-pressed', +b.dataset.v === speed); };
-const otraHormiga = () => horm.lista.filter(h => h.est !== 'dentro' && h.est !== 'cae').sort((x, y) => x.pos.distanceTo(orbit.target) - y.pos.distanceTo(orbit.target))[0] || null;
+const otraHormiga = () => horm.lista.filter(h => h.est !== 'dentro' && h.est !== 'cae' && h.group.visible).sort((x, y) => (!!y.reina && lupa !== y) - (!!x.reina && lupa !== x) || x.pos.distanceTo(orbit.target) - y.pos.distanceTo(orbit.target))[0] || null;
 function verHormiga(h) { if (!h) return; follow = null; refrescar(); lupa = h; banda.y = 0; orbit.minDistance = .34; $('todo').hidden = false; orbit.target.copy(h.pos); const y = h.yaw + .8, r = 3.6 * h.L; cam.position.copy(h.pos).add(tv.set(Math.sin(y) * r, r * .55, Math.cos(y) * r)); cam.position.x = clamp(cam.position.x, -5.9, 5.9); paint(); }
 function setFollow(a) { lupa = null; orbit.minDistance = 1.2; follow = a; if (a) sel0[a.kind] = a.id; refrescar(); $('todo').hidden = !a; const q = a ? a.sw : 0; if (a) { const y = a.yaw + 1.0; orbit.target.copy(a.pos).setY(.42 * q); cam.position.copy(orbit.target).add(tv.set(Math.sin(y) * 3.9, 1.5, Math.abs(Math.cos(y)) * 3.6 + 1.4).multiplyScalar(q * 1.05 + .12)); } else home(); paint(); }
 function home() { const v = innerWidth < innerHeight; orbit.target.set(0, v ? 0 : .5, 0); v ? cam.position.set(1, 8.5, 12) : cam.position.set(1.2, 4.3, 10.4); }
@@ -363,13 +367,13 @@ function hit(x, y) { aim(x, y); const p = ray.ray.intersectPlane(plane, new THRE
 function hitAnimal(x, y) { aim(x, y); let b = null, bd = 1e9; for (const a of Object.values(A)) { const c = a.pos.clone().setY(a.pos.y + .45 * a.sw), d = ray.ray.distanceToPoint(c); if (d < Math.max(.62 * a.sw, .22) && d < bd) { b = a; bd = d; } } return b; }
 function pet(a) { sel0[a.kind] = a.id; refrescar(); a.trust = Math.min(100, a.trust + 4); a.n.animo = Math.min(100, a.n.animo + 6); squeak(a, .5); if (!a.asleep && !a.free && !/^Come|Bebe/.test(a.state)) interrupt(a, petted(a)); log(`${a.name} se deja acariciar.`); }
 function paint() {
-  { const n = horm.n, c = $('hormis'); c.hidden = !n; c.classList.toggle('con', !$('todo').hidden); if (n) c.firstElementChild.textContent = `${n} hormiga${n > 1 ? 's' : ''}`; }
+  { const n = horm.n, c = $('hormis'); c.hidden = !n && !horm.cria.length; c.classList.toggle('con', !$('todo').hidden); if (!c.hidden) c.firstElementChild.textContent = `${n} hormiga${n > 1 ? 's' : ''}${horm.reinas ? ', ' + (horm.reinas > 1 ? horm.reinas + ' reinas' : 'reina') : ''}${horm.cria.length ? `, ${horm.cria.length} en cría` : ''}`; }
   const hh = Math.floor(clock), mm = Math.floor(clock % 1 * 60 / 10) * 10; $('hora').textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`; $('fase').textContent = clock > 21 || clock < 6 ? 'noche' : clock < 8 ? 'amanece' : clock > 19 ? 'atardece' : 'día';
-  for (const k of ['rata', 'raton']) { const a = A[sel0[k]] || A[k], f = $('f-' + k), e = etapa(a.bio); f.querySelector('.estado').textContent = a.state; f.querySelector('.datos').textContent = `${k === 'rata' ? 'Rata' : a.sex === 'h' ? 'Ratona' : 'Ratón'} ${a.sex === 'h' ? 'hembra' : 'macho'} ${pelaje(a.genes)}, ${e === 'cría' || e === 'joven' ? e : e + o_a(a)}. ${a.w.toFixed(a.w > 60 ? 0 : 1).replace('.', ',')} g, ${Math.floor(a.age)} días.` + (a.gest ? ` Espera crías: ${Math.round(a.gest / GESTACION * 100)}\u00a0%.` : ''); f.querySelector('.adoptar').hidden = !adoptable(a); for (const b of f.querySelectorAll('.b')) { const v = Math.round(a.n[b.dataset.b]); b.setAttribute('aria-valuenow', v); b.querySelector('u').style.width = v + '%'; b.classList.toggle('baja', v < 25); } }
+  for (const k of ['rata', 'raton']) { const a = A[sel0[k]], f = $('f-' + k), G = vida.grupo(k), nm = k === 'rata' ? 'ratas' : 'ratones', bt = f.querySelector('.adoptar'); f.classList.toggle('vacia', !a); f.querySelector('.cronica').replaceChildren(...[G.length > AFORO ? `Hay ${G.length} ${nm}: viven apretad${k === 'rata' ? 'as' : 'os'} y saltan las peleas.` : '', ...vida.cronica[k].slice(0, 3)].filter(Boolean).map(t => { const p = document.createElement('p'); p.textContent = t; return p; })); bt.textContent = a ? 'Dar en adopción' : 'Traer una pareja'; if (!a) { f.querySelector('.estado').textContent = 'No queda nadie'; f.querySelector('.datos').textContent = ''; bt.hidden = false; continue; } const e = etapa(a.bio), asp = vida.aspecto(a); f.querySelector('.estado').textContent = a.state; f.querySelector('.datos').textContent = `${k === 'rata' ? 'Rata' : a.sex === 'h' ? 'Ratona' : 'Ratón'} ${a.sex === 'h' ? 'hembra' : 'macho'} ${pelaje(a.genes)}, ${e === 'cría' || e === 'joven' ? e : e + o_a(a)}${asp ? ', ' + asp : ''}. ${a.w.toFixed(a.w > 60 ? 0 : 1).replace('.', ',')} g, ${Math.floor(a.age)} días.` + (a.gest ? ` Espera crías: ${Math.round(a.gest / GESTACION * 100)}\u00a0%.` : ''); f.querySelector('.adoptar').hidden = !adoptable(a); for (const b of f.querySelectorAll('.b')) { const v = Math.round(a.n[b.dataset.b]); b.setAttribute('aria-valuenow', v); b.querySelector('u').style.width = v + '%'; b.classList.toggle('baja', v < 25); } }
 }
 // nombres de cada familia y estado del botón de seguir
-function refrescar() { for (const k of ['rata', 'raton']) { if (!A[sel0[k]]) sel0[k] = k; const a = A[sel0[k]], f = $('f-' + k), fam = f.querySelector('.fam'); f.querySelector('h2').textContent = a.name; fam.replaceChildren(...list().filter(x => x.kind === k).map(x => { const b = document.createElement('button'); b.type = 'button'; b.dataset.id = x.id; b.textContent = x.name; b.setAttribute('aria-pressed', x === a); return b; })); const s = f.querySelector('.seguir'); s.setAttribute('aria-pressed', follow === a); s.textContent = follow === a ? 'Siguiendo' : 'Seguir'; } if (W) paint(); }
-const adoptable = a => !!a.madre && adulto(a) && !a.gest && !crias(a).length;
+function refrescar() { for (const k of ['rata', 'raton']) { if (!A[sel0[k]]) sel0[k] = A[k] ? k : list().find(x => x.kind === k)?.id || k; const a = A[sel0[k]], f = $('f-' + k), fam = f.querySelector('.fam'); f.querySelector('h2').textContent = a ? a.name : k === 'rata' ? 'Ratas' : 'Ratones'; f.querySelector('.seguir').hidden = !a; fam.replaceChildren(...list().filter(x => x.kind === k).map(x => { const b = document.createElement('button'); b.type = 'button'; b.dataset.id = x.id; b.textContent = x.name; b.setAttribute('aria-pressed', x === a); return b; })); const s = f.querySelector('.seguir'); s.setAttribute('aria-pressed', !!a && follow === a); s.textContent = a && follow === a ? 'Siguiendo' : 'Seguir'; } if (W) paint(); }
+const adoptable = a => (!!a.madre || a.forastero) && adulto(a) && !a.gest && !crias(a).length;
 function adoptar(a) { if (!a || !adoptable(a)) return; interrupt(a, null); if (a.pareja) { a.pareja.pareja = null; a.pareja = null; } if (follow === a) setFollow(null); scene.remove(a.group); delete A[a.id]; sel0[a.kind] = a.kind; refrescar(); log(`${a.name} se va a un nuevo hogar. Queda sitio para otra camada.`); store(); }
 let hintT; const hint = s => { $('pista').textContent = s; }; const log = s => { hint(s); clearTimeout(hintT); hintT = setTimeout(showSel, 3800); };
 
@@ -379,10 +383,10 @@ function squeak(a, v) { if (!sound) return; const c = audio(), t = c.currentTime
 function crunch(a) { if (!sound) return; const c = audio(), b = c.createBuffer(1, 900, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < 900; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / 900) ** 3; const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = b; f.type = 'bandpass'; f.frequency.value = a.kind === 'rata' ? 2300 : 4200; g.gain.value = .11; s.connect(f).connect(g).connect(c.destination); s.start(); }
 
 // ---------- guardar / recuperar ----------
-const snap = () => ({ clock, speed, horm: horm.guardar(), a: Object.fromEntries(Object.entries(A).map(([k, a]) => [k, { n: { ...a.n }, w: a.w, age: a.age, trust: a.trust, x: a.pos.x, z: a.pos.z, kind: a.kind, name: a.name, sex: a.sex, genes: a.genes, bio: a.bio, madre: a.madre, padre: a.padre, gest: a.gest, papa: a.papa, celo: a.celo }])), foods: foods.map(f => [f.def.id, +f.x.toFixed(2), +f.z.toFixed(2), +f.left.toFixed(2)]) });
+const snap = () => ({ clock, speed, horm: horm.guardar(), a: Object.fromEntries(Object.entries(A).map(([k, a]) => [k, { n: { ...a.n }, w: a.w, age: a.age, trust: a.trust, x: a.pos.x, z: a.pos.z, kind: a.kind, name: a.name, sex: a.sex, genes: a.genes, bio: a.bio, madre: a.madre, padre: a.padre, gest: a.gest, papa: a.papa, celo: a.celo, ...vida.guarda(a) }])), cronica: vida.cronica, foods: foods.map(f => [f.def.id, +f.x.toFixed(2), +f.z.toFixed(2), +f.left.toFixed(2)]) });
 addEventListener('pagehide', () => { if (document.body.classList.contains('lista')) store(); });
 function store() { try { localStorage.setItem(KEY, JSON.stringify(snap())); } catch { } }
 let saved = null;
-function restore() { let d = saved; try { d ||= JSON.parse(localStorage.getItem(KEY)); } catch { } if (!d?.a?.rata) return; try { born = 1; horm.recuperar(d.horm); clock = d.clock; speed = d.speed in MOT ? d.speed : 1; for (const k in d.a) if (!A[k] && SP[d.a[k].kind]) spawn({ ...d.a[k], id: k, edad: d.a[k].age }); for (const k in A) { const a = A[k], q = d.a[k]; if (!q) continue; Object.assign(a.n, q.n); a.w = q.w; a.age = q.age; a.trust = q.trust; if (q.genes) { a.gest = q.gest || 0; a.papa = q.papa; a.celo = q.celo ?? 1; } if (nido(a)) { const h = lecho(a); a.casa = h; a.place(h.x, h.z, h.yaw); a.free = true; a.cria = true; continue; } const c = !(q.x > 2.3 && q.z < -.9) && W.obstacles.every(o => dist(q, o) > o.r + a.S.r) ? q : freeSpot(a); a.place(c.x, c.z, rnd(0, 6)); } for (const [id, x, z, l] of d.foods) { const f = FOODS.find(f => f.id === id); if (f) { const n = foods.length; drop({ ...f, n: 1 }, x, z, .2); foods[n].left = l; foods[n].def = f; } } } catch (e) { console.warn(e); } }
+function restore() { let d = saved; try { d ||= JSON.parse(localStorage.getItem(KEY)); } catch { } if (!d?.a) return; try { born = 1; horm.recuperar(d.horm); for (const k in vida.cronica) vida.cronica[k] = (d.cronica?.[k] || []).filter(s => typeof s === 'string').slice(0, 6); clock = d.clock; speed = d.speed in MOT ? d.speed : 1; for (const k in d.a) if (!A[k] && SP[d.a[k].kind]) spawn({ ...d.a[k], id: k, edad: d.a[k].age }); for (const k in A) { const a = A[k], q = d.a[k]; if (!q) { scene.remove(a.group); delete A[k]; continue; } vida.nace(a, { dias: 0, ...q }); Object.assign(a.n, q.n); a.w = q.w; a.age = q.age; a.trust = q.trust; if (q.genes) { a.gest = q.gest || 0; a.papa = q.papa; a.celo = q.celo ?? 1; } if (nido(a)) { const h = lecho(a); a.casa = h; a.place(h.x, h.z, h.yaw); a.free = true; a.cria = true; continue; } const c = !(q.x > 2.3 && q.z < -.9) && W.obstacles.every(o => dist(q, o) > o.r + a.S.r) ? q : freeSpot(a); a.place(c.x, c.z, rnd(0, 6)); } for (const [id, x, z, l] of d.foods) { const f = FOODS.find(f => f.id === id); if (f) { const n = foods.length; drop({ ...f, n: 1 }, x, z, .2); foods[n].left = l; foods[n].def = f; } } } catch (e) { console.warn(e); } }
 const boot = d => { saved = d?.a ? d : null; init().catch(e => { console.error(e); const m = $('carga')?.querySelector('p'); if (m) m.textContent = 'No se ha podido abrir el terrario. Este navegador necesita WebGL 2; recarga la página o prueba con otro.'; }); };
-window.claude?.hot?.snapshot(() => A.rata && W ? snap() : {}); window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data);
+window.claude?.hot?.snapshot(() => W && vida ? snap() : {}); window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data);

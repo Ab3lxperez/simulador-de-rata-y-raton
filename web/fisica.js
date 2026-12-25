@@ -6,8 +6,8 @@ const v = new THREE.Vector3(), n = new THREE.Vector3(), w1 = new THREE.Vector3()
 
 // esferas del cuerpo en el sistema del animal (se refrescan tras cada pose)
 export function esferas(a, apr = a.apr || 1) {              // apr < 1: encogida para salir de un hueco
-  const E = a.esf ||= CUERPO.map(() => ({ x: 0, y: 0, z: 0, r: 0, wx: 0, wy: 0, wz: 0 })), s = a.s, g = a.g, gordo = 1 + .10 * clamp(a.fat || 0, -.4, 1.2), hs = a.hs || 1;
-  for (let i = 0; i < CUERPO.length; i++) { const [b, x, y, z, r] = CUERPO[i], h = b === 'head' ? hs : 1; v.set(x, y, z).multiplyScalar(s * h).applyQuaternion(a[b].q).add(a[b].g).multiplyScalar(g); const e = E[i]; e.x = v.x; e.y = v.y; e.z = v.z; e.r = (r * h * (i < 4 ? gordo : 1) + .02) * s * g * apr; }
+  const E = a.esf ||= CUERPO.map(() => ({ x: 0, y: 0, z: 0, r: 0, wx: 0, wy: 0, wz: 0 })), s = a.s, g = a.g, gordo = 1 + .125 * clamp(a.fat || 0, -1, 2.3), hs = a.hs || 1;
+  for (let i = 0; i < CUERPO.length; i++) { const [b, x, y, z, r] = CUERPO[i], h = b === 'head' ? hs : 1; v.set(x, y, z).multiplyScalar(s * h).applyQuaternion(a[b].q).add(a[b].g).multiplyScalar(g); if (a.roll) a.tumba(v); const e = E[i]; e.x = v.x; e.y = v.y; e.z = v.z; e.r = (r * h * (i < 4 ? gordo : 1) + .02) * s * g * apr; }
   return mundo(a);
 }
 export function mundo(a) { const c = Math.cos(a.yaw), s = Math.sin(a.yaw); for (const e of a.esf) { e.wx = a.pos.x + e.x * c + e.z * s; e.wz = a.pos.z - e.x * s + e.z * c; e.wy = a.pos.y + e.y; } return a.esf; }
@@ -36,7 +36,7 @@ export function crearFisica(W) {
     if (dentro === 'rueda') { const q = clamp(Math.abs(x - wp.x), 0, .8); if (Math.abs(z - wp.z) < .45) return wp.y - Math.sqrt(WR * WR - q * q) + .03; }
     return PISO(x, z) + .012;
   }
-  const p = new THREE.Vector3(), peso = a => a.treadmill ? 0 : (a.asleep ? .16 : a.cria ? .10 : a.quieto ? .4 : 1) / Math.pow(a.sw, a.cria ? 1.5 : 2.2);
+  const p = new THREE.Vector3(), peso = a => a.treadmill || a.muerta ? 0 : (a.asleep ? .16 : a.cria ? .10 : a.quieto ? .4 : 1) / Math.pow(a.sw, a.cria ? 1.5 : 2.2);
   function mover(a, nx, nz, ex, ez, l, w) { const k2 = .32 * a.sw * a.sw, j = nx * ez - nz * ex; a.pos.x += nx * l * w; a.pos.z += nz * l * w; a.yaw += clamp(j * l * w / k2, -.12, .12); }
   const brazo = (a, nx, nz, ex, ez) => { const j = nx * ez - nz * ex; return 1 + j * j / (.32 * a.sw * a.sw); };
   // separa a los animales entre sí y de los objetos girándolos y desplazándolos; quien pesa menos cede más
@@ -51,7 +51,7 @@ export function crearFisica(W) {
         const la = Math.min(P, (2.5 + Math.abs(a.speed) + Math.abs(b.speed)) * dt) / D; mover(a, nx, nz, ax, az, la, wa); mover(b, -nx, -nz, bx, bz, la, wb); mundo(a); mundo(b);
         a.toca = Math.max(a.toca, -(nx * Math.sin(a.yaw) + nz * Math.cos(a.yaw))); b.toca = Math.max(b.toca, nx * Math.sin(b.yaw) + nz * Math.cos(b.yaw));
       }
-      for (const a of L) { if (a.treadmill) continue; let P = .003, E, nx, nz;
+      for (const a of L) { if (a.treadmill || a.muerta) continue; let P = .003, E, nx, nz;
         for (const e of a.esf) {
           let q = Math.abs(e.wx) + e.r - 5.97; if (q > P) { P = q; E = e; nx = -Math.sign(e.wx); nz = 0; } q = Math.abs(e.wz) + e.r - 3.97; if (q > P) { P = q; E = e; nx = 0; nz = -Math.sign(e.wz); }
           for (const o of F) { if (Math.hypot(e.wx - o.x, e.wz - o.z) > o.R + e.r) continue; p.set(e.wx, e.wy, e.wz); q = e.r * .97 - o.f(p); if (q <= P) continue; const h = Math.hypot(n.x, n.z); if (h < .35) continue; P = q; E = e; nx = n.x / h; nz = n.z / h; }
