@@ -14,7 +14,7 @@ export const nombre = (sex, u) => { const L = NOMBRES[sex].filter(n => !u.includ
 const pick = s => s[Math.random() * s.length | 0], mix = (a, b, r) => (a + b) / 2 + (Math.random() - .5) * r;
 export function hijo(madre, padre, usados) {
   const sex = Math.random() < .5 ? 'h' : 'm', al = (x, y) => [pick(x), pick(y)].sort().join(''); 
-  return { kind: madre.kind, sex, name: nombre(sex, usados), bio: 0, edad: 0, madre: madre.id, padre: padre.id, genes: { a: al(madre.genes.a, padre.genes.a), c: al(madre.genes.c, padre.genes.c), tono: Math.min(1.3, Math.max(.6, mix(madre.genes.tono, padre.genes.tono, .3))), calor: Math.min(1, Math.max(0, mix(madre.genes.calor, padre.genes.calor, .4))) } };
+  return { kind: madre.kind, sex, name: nombre(sex, usados), bio: 0, edad: 0, madre: madre.id, padre: padre.id, menteMeta: Math.min(.95, .5 * ((madre.mente || 0) + (padre.mente || 0)) * 1.1), genes: { a: al(madre.genes.a, padre.genes.a), c: al(madre.genes.c, padre.genes.c), tono: Math.min(1.3, Math.max(.6, mix(madre.genes.tono, padre.genes.tono, .3))), calor: Math.min(1, Math.max(0, mix(madre.genes.calor, padre.genes.calor, .4))) } };
 }
 // alelos recesivos: cc = albino, aa = negro; el resto, agutí
 export const pelaje = g => g.c === 'cc' ? 'albino' : g.a === 'aa' ? 'negro' : 'agutí';

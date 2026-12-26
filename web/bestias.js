@@ -1,6 +1,6 @@
 // Locura de los roedores hormonados: cacerías, canibalismo y arrebatos. Y cómo reaccionan los demás ante una hormiga gigante.
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), rnd = (a, b) => a + Math.random() * (b - a), dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-export const rabia = a => clamp((a.gh - 1.2) / 1.1, 0, 1);              // 0: tranquilo; 1: fuera de sí
+export const rabia = a => clamp((a.gh - 1.2) / 1.1, 0, 1) * (1 - .92 * (a.mente || 0));              // 0: tranquilo; 1: fuera de sí. La inteligencia la domina
 
 export function crearBestias(X) {
   const { A, list, go, pose, wait, face, interrupt, squeak, log, crumb, crunch, freeSpot, Fis, vida, horm, restos } = X, o_a = a => a.sex === 'h' ? 'a' : 'o', SANGRE = 0x5a0f0a;
@@ -54,5 +54,5 @@ export function crearBestias(X) {
     if (a.free || a.cria || a.presaDe || a.monta || a.act?.es || (a.sustoH || 0) > a.t) return null; let h = null, bd = 9; for (const q of horm.lista) if (q.est === 'fiera') { const d = dist(q.pos, a.pos) - .4 * q.L; if (d < bd) { bd = d; h = q; } } if (!h || bd > 1.1 + .5 * a.sw || h.L < .28 * a.sw) return null;
     a.sustoH = a.t + 1; if (a.asleep && bd > .6 * a.sw) return null; if (a.bio > .7 && a.n.salud > 40 && !(a.retoH > a.t) && (a.sw > 1.5 * h.L || rabia(a) > .4)) return marca(contra(a, h)); return marca(espanto(a, { pos: h.pos }));
   }
-  return { rabia, opciones, alarma, caza, devora, arrebatos: { cola, embiste, tiembla, ruge } };
+  return { contra, rabia, opciones, alarma, caza, devora, arrebatos: { cola, embiste, tiembla, ruge } };
 }

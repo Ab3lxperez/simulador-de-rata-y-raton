@@ -44,9 +44,19 @@ También se puede pinchar a hormigas y escolopendras, que crecen todavía más. 
 
 Los cadáveres gigantes atraen más moscas y larvas y tardan algo más en deshacerse. Las hormigas gigantes y las escolopendras se secan, crían moho, pierden las patas y quedan en caparazón.
 
+## Inteligencia
+
+La vacuna azul da a cualquier animal, hormiga o escolopendra una inteligencia casi humana en unos 40 segundos (`mentes.js`). Se ve lo que piensan en globos, y además:
+
+- **Ratas y ratones:** conversan, dan clase a los que no están vacunados, escriben en el serrín, construyen una cabaña palo a palo, ordenan una despensa, llevan comida al que pasa hambre, curan heridas y entierran a sus muertos. Ante un peligro dan la alarma y se refugian o contraatacan juntos. Ya no inician peleas, y dominan casi toda la locura de la hormona. Las crías heredan parte.
+- **Hormigas:** la lista escribe, y las obreras forman palabras a sus órdenes. Mientras viva, no hay guerra entre hormigas.
+- **Escolopendras:** cazan solo por hambre, escriben y esquivan mejor.
+
+Los pensamientos y diálogos salen de una lista escrita a mano y se eligen según lo que ocurre; no hay ningún modelo de lenguaje detrás.
+
 ## Tiempo
 
-Un día dura 3 minutos a velocidad 1× (`DIA` en `main.js`). Crecer, el embarazo, la vejez y la descomposición siguen el calendario; el hambre, la sed y el sueño van con el movimiento de los animales, para que les dé tiempo a comer y descansar.
+Un día dura 1 minuto a velocidad 1× (`DIA` en `main.js`). Crecer, el embarazo, la vejez y la descomposición siguen el calendario; el hambre, la sed y el sueño van con el movimiento de los animales, para que les dé tiempo a comer y descansar.
 
 ## Mordiscos
 

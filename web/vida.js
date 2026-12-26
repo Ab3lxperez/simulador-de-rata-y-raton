@@ -14,7 +14,7 @@ export function crearVida(X) {
   const visto = new Map(), AVISO = 15000;
   function olvida(k) { const V = new Set(list().map(a => a.name)), t = performance.now(), L = cronica[k].filter(s => t - (visto.get(s) ?? -AVISO) < AVISO || !/ ha muerto |^Ya no queda/.test(s) && nombrados(s).every(n => V.has(n))); if (L.length < cronica[k].length) cronica[k].splice(0, 9, ...L); if (visto.size > 40) for (const [s, q] of visto) if (t - q > AVISO) visto.delete(s); return cronica[k]; }
   const nace = (a, d) => { a.rango = d.rango ?? rnd(.3, .7); a.agres = d.agres ?? rnd(.4, 1.3) * (a.sex === 'm' ? 1.15 : .85); a.dias = d.dias ?? (d.madre ? 0 : rnd(0, 4)); a.dura = d.dura ?? rnd(18, 28); a.forastero = !!d.forastero; a.nodriza = d.nodriza; a.herida = d.herida || 0; a.victorias = d.victorias || 0; a.obeso = a.flaco = a.vejez = 0; a.vel = 1; a.rina = rnd(10, 40) + a.t; };
-  const guarda = a => ({ rango: a.rango, agres: a.agres, dias: a.dias, dura: a.dura, forastero: a.forastero, nodriza: a.nodriza, herida: a.herida, victorias: a.victorias, ...(a.dosis ? { gh: +a.gh.toFixed(3), ghMeta: +a.ghMeta.toFixed(3), ghV: a.ghV, madurar: a.madurar, madV: a.madV, dosis: a.dosis } : {}) });
+  const guarda = a => ({ rango: a.rango, agres: a.agres, dias: a.dias, dura: a.dura, forastero: a.forastero, nodriza: a.nodriza, herida: a.herida, victorias: a.victorias, ...(a.menteMeta ? { mente: +(a.mente || 0).toFixed(3), menteMeta: +a.menteMeta.toFixed(3) } : {}), ...(a.dosis ? { gh: +a.gh.toFixed(3), ghMeta: +a.ghMeta.toFixed(3), ghV: a.ghV, madurar: a.madurar, madV: a.madV, dosis: a.dosis } : {}) });
 
   // ---------- cuerpo y salud ----------
   function cuerpo(a, h, hc = h) {
@@ -46,6 +46,7 @@ export function crearVida(X) {
   const fuerza = a => a.sw ** 1.5 * (.4 + .6 * a.n.salud / 100) * (.7 + .6 * a.rango) * (1 - .25 * a.obeso - .4 * a.flaco - .3 * a.vejez) * (a.sex === 'm' ? 1.1 : 1) * rnd(.85, 1.15);
   function opciones(a, C) { if (a.monta) return;
     const cad = muertos.find(m => dist(m.pos, a.pos) < 4 && !(a.velo ||= new Set()).has(m.id)); if (cad) C.push([rnd(12, 46), () => velar(a, cad)]);
+    if (a.mente > .5) return;                            // los listos no se pelean: hablan
     if (a.bio < .7 || a.rina > a.t || a.n.salud < 14 || a.gest > .6 || a.pareja) return; const g = agobio(a.kind), G = grupo(a.kind).filter(b => b !== a && vale(b) && b.bio > .7 && !b.pareja && b.n.salud > 4 && !b.enRina && !(a.teme?.id === b.id && a.teme.t > a.t) && dist(a.pos, b.pos) < 3.2); if (!G.length) return;
     const hambre = clamp((62 - a.n.comida) / 50, 0, 1), F = foods.find(f => f.by && f.by !== a && G.includes(f.by)); if (F && hambre) C.push([26 * a.agres + 58 * hambre + 22 * g + rnd(0, 14), () => pelea(a, F.by, 'comida')]);
     const m = a.sex === 'm' && G.find(b => b.sex === 'm'); if (m) { const f = grupo(a.kind).some(f => f.sex === 'h' && adulto(f) && !f.gest && f.celo <= 0 && !X.parientes(a, f)); C.push([(f ? rnd(8, 52) : rnd(0, 34)) * a.agres + 16 * g, () => pelea(a, m, f ? 'hembra' : 'mando')]); }

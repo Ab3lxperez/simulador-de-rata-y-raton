@@ -16,3 +16,7 @@ Novedades de la 1.2.0:
 - La hormona también sirve para hormigas y escolopendras, y todos los gigantes se vuelven locos.
 - Descomposición de los gigantes, con hormigas y escolopendras incluidas.
 - Corregido: hormigas y escolopendras no podían salir de la zona central de la jaula grande.
+
+Novedades de la 1.3.0:
+- Vacuna de inteligencia para ratas, ratones, hormigas y escolopendras: piensan, conversan, escriben, construyen, curan, entierran y se organizan.
+- Los días duran 1 minuto.

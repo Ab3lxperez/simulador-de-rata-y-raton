@@ -3,7 +3,7 @@ import * as THREE from 'three';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, S = THREE.MathUtils.smoothstep, UP = V(0, 1, 0);
 export const HORMONA = { id: 'hormona', name: 'Hormona', n: 1, note: 'Hormona de crecimiento. Elige la dosis y pincha a un animal.' };
 // x: por cuánto multiplica el tamaño; bio: cuánto adelanta la madurez de una cría
-export const DOSIS = { leve: { x: 1.35, bio: .3, color: 0x7fd8a0, nombre: 'una dosis leve' }, fuerte: { x: 1.9, bio: .7, color: 0xf0b429, nombre: 'una dosis fuerte' }, extra: { x: 2.7, bio: 1, color: 0xe2413a, nombre: 'una dosis extra fuerte' } };
+export const DOSIS = { leve: { x: 1.35, bio: .3, color: 0x7fd8a0, nombre: 'una dosis leve' }, fuerte: { x: 1.9, bio: .7, color: 0xf0b429, nombre: 'una dosis fuerte' }, extra: { x: 2.7, bio: 1, color: 0xe2413a, nombre: 'una dosis extra fuerte' }, mente: { color: 0x3fa9ff, nombre: 'la vacuna de superinteligencia' } };
 const DURA = 1.62, TOPE = 3.4;                         // horas vitales que dura el estirón (36 s a velocidad 1); TOPE: lo máximo que cabe en el terrario
 
 // aguja hacia -Y con la punta en el origen; mide 1 de largo
@@ -31,12 +31,15 @@ export function crearHormona(X) {
   // hormigas y escolopendras: se envuelven para que la jeringuilla las trate como a un animal
   const envuelve = b => ({ bicho: b, name: b.reina ? 'La reina' : b.largo ? 'La escolopendra' : 'La hormiga', get group() { return { parent: !b.muerta && !b.fuera }; }, get muerta() { return b.muerta; }, get yaw() { return b.yaw; }, get sw() { return b.largo ? b.an * 2.2 : b.L * .8; }, get jer() { return b.jer; }, set jer(v) { b.jer = v; },
     get esf() { const p = b.largo ? b.P[7] : b.pos, r = b.largo ? b.an * .5 : b.L * .12; return [0, { wx: p.x, wy: p.y + (b.largo ? 0 : b.L * .2), wz: p.z, r }]; } });
+  const LISTO = a => `${a.name || 'Ese animal'} ya es superinteligente.`, recibe = (n, k) => k === 'mente' ? `${n} recibe ${DOSIS[k].nombre}. Su mente empieza a despertar.` : `${n} recibe ${DOSIS[k].nombre} de hormona de crecimiento.`;
   function inyecta(a, k) {
-    if (!a.kind) { if (a.jer) return; const D = DOSIS[k], w = envuelve(a), g = jeringa(D.color); if (!(a.largo ? esco : horm).admite(a)) return log(`${w.name} ya no puede crecer más.`); g.scale.setScalar(1e-3); scene.add(g); J.push(a.jer = { a: w, g, D, k, t: 0, dado: false }); return log(`${w.name} recibe ${D.nombre} de hormona de crecimiento.`); }
-    if (a.jer) return; const D = DOSIS[k], tope = TOPE / (a.s * a.gmax); if (a.ghMeta >= tope - .01 && a.bio >= 1) return log(`${a.name} ya no puede crecer más: no cabría en el terrario.`);
-    const g = jeringa(D.color); g.scale.setScalar(1e-3); scene.add(g); J.push(a.jer = { a, g, D, k, t: 0, dado: false }); if (!nido(a)) { a.libreAntes = !!refugio(a); interrupt(a, pinchazo(a)); a.act.es = a.act.ho = a.act.fl = 1; } log(`${a.name} recibe ${D.nombre} de hormona de crecimiento.`);
+    if (k === 'mente' && a.menteMeta >= 1) return log(a.kind ? LISTO(a) : 'Ya es superinteligente.');
+    if (!a.kind) { if (a.jer) return; const D = DOSIS[k], w = envuelve(a), g = jeringa(D.color); if (k !== 'mente' && !(a.largo ? esco : horm).admite(a)) return log(`${w.name} ya no puede crecer más.`); g.scale.setScalar(1e-3); scene.add(g); J.push(a.jer = { a: w, g, D, k, t: 0, dado: false }); return log(recibe(w.name, k)); }
+    if (a.jer) return; const D = DOSIS[k], tope = TOPE / (a.s * a.gmax); if (k !== 'mente' && a.ghMeta >= tope - .01 && a.bio >= 1) return log(`${a.name} ya no puede crecer más: no cabría en el terrario.`);
+    const g = jeringa(D.color); g.scale.setScalar(1e-3); scene.add(g); J.push(a.jer = { a, g, D, k, t: 0, dado: false }); if (!nido(a)) { a.libreAntes = !!refugio(a); interrupt(a, pinchazo(a)); a.act.es = a.act.ho = a.act.fl = 1; } log(recibe(a.name, k));
   }
   function efecto({ a, D, k }) {
+    if (k === 'mente') { X.mentes.vacuna(a.bicho || a); return store(); }
     if (a.bicho) { (a.bicho.largo ? esco : horm).dosifica(a.bicho, k); return store(); }
     a.ghMeta = Math.min(a.ghMeta * D.x, TOPE / (a.s * a.gmax)); a.ghV = Math.log(a.ghMeta / a.gh) / DURA; if (a.bio < 1) { a.madurar = Math.min(1 - a.bio, (a.madurar || 0) + D.bio); a.madV = a.madurar / DURA; }
     a.dosis = (a.dosis || 0) + 1; a.n.animo = Math.max(0, a.n.animo - 8); store();
@@ -58,5 +61,5 @@ export function crearHormona(X) {
   }
   const peso = w => w >= 1000 ? (w / 1000).toFixed(1).replace('.', ',') + ' kg' : w.toFixed(w > 60 ? 0 : 1).replace('.', ',') + ' g', tam = a => `${a.gh.toFixed(1).replace('.', ',')} veces su tamaño, ${peso(a.w)}`;
   const texto = a => creciendo(a) ? ` Creciendo por la hormona: ×${a.gh.toFixed(2).replace('.', ',')}.` : a.gh > 1.01 ? ` Hormonas: ×${a.gh.toFixed(1).replace('.', ',')}.` : '';
-  return { inyecta, dibuja, paso, cabe, texto, peso, creciendo, get n() { return J.length; }, muestra() { const g = jeringa(DOSIS.fuerte.color); g.scale.setScalar(2.3); g.rotation.z = -.75; g.position.set(-.85, -.85, 0); const o = new THREE.Group(); o.add(g); return o; } };
+  return { inyecta, dibuja, paso, cabe, texto, peso, creciendo, get n() { return J.length; }, muestra(k = 'fuerte') { const g = jeringa(DOSIS[k].color); g.scale.setScalar(2.3); g.rotation.z = -.75; g.position.set(-.85, -.85, 0); const o = new THREE.Group(); o.add(g); return o; } };
 }
