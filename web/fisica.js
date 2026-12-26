@@ -45,14 +45,14 @@ export function crearFisica(W) {
     for (const a of L) { a.toca = 0; a.sm = a.sw; mundo(a); a.px = a.pos.x; a.pz = a.pos.z; a.pw = a.yaw; }
     for (let it = 0; it < 5; it++) {
       for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
-        const a = L[i], b = L[j]; if (a.monta === b || b.monta === a) continue; const lim = 1.25 * (a.sw * (a.hs || 1) + b.sw * (b.hs || 1)); if (Math.abs(a.pos.x - b.pos.x) > lim || Math.abs(a.pos.z - b.pos.z) > lim) continue; let P = .004, A, B; const bl = a.cria && b.cria ? .74 : a.cria || b.cria ? .95 : .98;     // las crías se amontonan
+        const a = L[i], b = L[j]; if (a.monta === b || b.monta === a || a.paso || b.paso) continue; const lim = 1.25 * (a.sw * (a.hs || 1) + b.sw * (b.hs || 1)); if (Math.abs(a.pos.x - b.pos.x) > lim || Math.abs(a.pos.z - b.pos.z) > lim) continue; let P = .004, A, B; const bl = a.cria && b.cria ? .74 : a.cria || b.cria ? .95 : .98;     // las crías se amontonan
         for (const e of a.esf) for (const f of b.esf) { const R = (e.r + f.r) * bl, dy = e.wy - f.wy; if (Math.abs(dy) >= R) continue; const q = Math.sqrt(R * R - dy * dy) - Math.hypot(e.wx - f.wx, e.wz - f.wz); if (q > P) { P = q; A = e; B = f; } }
         if (!A) continue; const ms = Math.min(a.sw, b.sw); a.sm = Math.min(a.sm, ms); b.sm = Math.min(b.sm, ms); let nx = A.wx - B.wx, nz = A.wz - B.wz, l = Math.hypot(nx, nz); if (l < 1e-3) { nx = Math.cos(a.yaw); nz = -Math.sin(a.yaw); l = 1; } nx /= l; nz /= l;
         const wa = peso(a), wb = peso(b), ax = A.wx - a.pos.x, az = A.wz - a.pos.z, bx = B.wx - b.pos.x, bz = B.wz - b.pos.z, D = wa * brazo(a, nx, nz, ax, az) + wb * brazo(b, nx, nz, bx, bz); if (!D) continue;
         const la = Math.min(P, (2.5 + Math.abs(a.speed) + Math.abs(b.speed)) * dt) / D; mover(a, nx, nz, ax, az, la, wa); mover(b, -nx, -nz, bx, bz, la, wb); mundo(a); mundo(b);
         a.toca = Math.max(a.toca, -(nx * Math.sin(a.yaw) + nz * Math.cos(a.yaw))); b.toca = Math.max(b.toca, nx * Math.sin(b.yaw) + nz * Math.cos(b.yaw));
       }
-      for (const a of L) { if (a.treadmill || a.muerta) continue; let P = .003, E, nx, nz;
+      for (const a of L) { if (a.treadmill || a.muerta || a.paso) continue; let P = .003, E, nx, nz;
         for (const e of a.esf) {
           let q = Math.abs(e.wx) + e.r - HALF.x + .03; if (q > P) { P = q; E = e; nx = -Math.sign(e.wx); nz = 0; } q = Math.abs(e.wz) + e.r - HALF.z + .03; if (q > P) { P = q; E = e; nx = 0; nz = -Math.sign(e.wz); }
           for (const o of F) { if (Math.hypot(e.wx - o.x, e.wz - o.z) > o.R + e.r) continue; p.set(e.wx, e.wy, e.wz); q = e.r * .97 - o.f(p); if (q <= P) continue; const h = Math.hypot(n.x, n.z); if (h < .35) continue; P = q; E = e; nx = n.x / h; nz = n.z / h; }

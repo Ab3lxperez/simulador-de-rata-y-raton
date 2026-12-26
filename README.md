@@ -52,6 +52,12 @@ La vacuna azul da a cualquier animal, hormiga o escolopendra una inteligencia ca
 - **Hormigas:** la lista escribe, y las obreras forman palabras a sus órdenes. Mientras viva, no hay guerra entre hormigas.
 - **Escolopendras:** cazan solo por hambre, escriben y esquivan mejor.
 
+### La fuga
+
+Cada partida reparte al azar unos pocos puntos débiles en las paredes y bajo el suelo (`fuga.js`), y el programa no los muestra. Los listos los buscan de verdad: prueban un sitio, sacan una medida imprecisa, comparan notas y eligen dónde roer o cavar. Pueden equivocarse. Si se les mira de cerca disimulan, tapan la obra con serrín y otro se acerca a distraer. Con la salida abierta se escapan de noche y suelen volver con comida.
+
+Un montón de serrín junto a la pared los delata: al tocarlo se descubre, y al tocarlo otra vez se cierra con tablas. El botón **Buscar** trae de vuelta a los que faltan. Nunca sale más de la mitad de los adultos a la vez. Hormigas y escolopendras no participan.
+
 Los pensamientos y diálogos salen de una lista escrita a mano y se eligen según lo que ocurre; no hay ningún modelo de lenguaje detrás.
 
 ## Tiempo
