@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Animal, wrap } from './animal.js';
 import { veinTexture } from './ojos.js';
+import { crearColmena } from './colmena.js';
 import { crearFuga } from './fuga.js';
 import { crearMentes, VACUNA } from './mentes.js';
 import { crearBestias } from './bestias.js';
@@ -67,7 +68,7 @@ function crecer(a) {                                    // aplica el tamaño y l
 }
 let vida; const todos = () => vida.muertos.length ? [...list(), ...vida.muertos] : list();
 const esJeringa = f => f === HORMONA || f === VACUNA;
-let hormona, mentes, fuga, bestias, dosis = 'leve', esco, restos, Fis, horm, lupa = null; const TRAY = [HORMIGAS, ESCOLOPENDRA, HORMONA, VACUNA, ...FOODS], TECLA = [...FOODS, HORMIGAS, ESCOLOPENDRA, HORMONA, VACUNA]; let cuantas = 10, tamano = 'cria';
+let hormona, mentes, fuga, colmena, bestias, dosis = 'leve', esco, restos, Fis, horm, lupa = null; const TRAY = [HORMIGAS, ESCOLOPENDRA, HORMONA, VACUNA, ...FOODS], TECLA = [...FOODS, HORMIGAS, ESCOLOPENDRA, HORMONA, VACUNA]; let cuantas = 10, tamano = 'cria';
 const TALLAS = { cria: { largo: .5, pista: 'una cría de escolopendra', nota: ESCOLOPENDRA.note }, joven: { largo: 1.5, pista: 'una escolopendra joven', nota: 'Una escolopendra joven de 17 cm. Ya puede con las crías y sigue creciendo.' }, adulta: { largo: 2.83, pista: 'una escolopendra adulta', nota: '¡Una escolopendra adulta de 31 cm! Nadie está a salvo.' } };
 const bichos = () => [...horm.restos, ...esco.restos];           // cadáveres de hormigas gigantes y escolopendras
 const NADIE = { pos: new THREE.Vector3(99, 0, 99), S: { r: 0 }, free: true, speed: 0, sw: 1, act: null };
@@ -85,6 +86,7 @@ async function init() {
   esco = crearEscolopendras({ restos, carrona, scene, gltf: g5, W, Fis, list, horm, foods, vida, go, pose, wait, face, interrupt, squeak, log: s => log(s), crumb, freeSpot, reloj: () => clock });
   bestias = crearBestias({ A, list, go, pose, wait, face, interrupt, squeak, log: s => log(s), crumb, crunch, freeSpot, Fis, vida, horm, restos }); horm.enlaza({ esco, vida, restos, squeak, crumb, carrona });
   mentes = crearMentes({ T, A, list, go, pose, wait, face, interrupt, squeak, log: s => log(s), freeSpot, Fis, W, scene, vida, horm, esco, foods, bestias, cam, entrar, salir, reloj: () => clock, ritmo: () => speed });
+  colmena = crearColmena({ horm, esco, list, mentes, crumb, log: s => log(s), Fis }); horm.enlaza({ colmena, esco, vida, restos, squeak, crumb, carrona });
   fuga = crearFuga({ A, list, go, pose, wait, face, interrupt, log: s => log(s), Fis, W, HALF, scene, mentes, drop, FOODS, foto, refrescar: () => { refrescar(); paint(); }, store, cam, freeSpot, vida, reloj: () => clock,
     saca: a => { interrupt(a, null); if (a.pareja) { a.pareja.pareja = null; a.pareja = null; } if (follow === a) setFollow(null); scene.remove(a.group); delete A[a.id]; if (sel0[a.kind] === a.id) sel0[a.kind] = a.kind; refrescar(); },
     repon: (id, q, c, yaw) => { const a = spawn({ ...q, id: A[id] ? undefined : id, edad: q.age }); repone(a, q); a.place(c.x, c.z, yaw); return a; } });
@@ -92,7 +94,7 @@ async function init() {
   for (const f of Object.values(FUNDADORES)) spawn(f);
   home(); restore(); buildUI(); $('carga').remove(); document.body.classList.add('lista'); renderer.setAnimationLoop(frame);
   for (const [id, x, z] of born ? [] : [['pienso', .3, .4], ['pipas', 2.0, 2.4]]) drop(FOODS.find(f => f.id === id), x, z, .4);
-  window.__sim = { mentes, fuga, hormona, bestias, bichos, pincha, pinchable, esco, restos, ESCOLOPENDRA, vida, todos, horm, verHormiga, give, HORMIGAS, setFollow, get Fis() { return Fis; }, esferas, draw, post, spawn, hijo, crecer, refrescar, list, FUNDADORES, solo(...ids) { for (const k in A) if (!ids.includes(k)) { scene.remove(A[k].group); delete A[k]; } }, fam: { cortejo, parto, amamantar, enNido }, A, W, foods, cam, orbit, drop, FOODS, renderer, scene, step, setClock: h => clock = h, setSpeed: v => speed = v, getClock: () => clock, set: (a, g) => { a.act = g; }, acts: { eat, drink, sleep, groom, wheel: runWheel, rear } };
+  window.__sim = { colmena, mentes, fuga, hormona, bestias, bichos, pincha, pinchable, esco, restos, ESCOLOPENDRA, vida, todos, horm, verHormiga, give, HORMIGAS, setFollow, get Fis() { return Fis; }, esferas, draw, post, spawn, hijo, crecer, refrescar, list, FUNDADORES, solo(...ids) { for (const k in A) if (!ids.includes(k)) { scene.remove(A[k].group); delete A[k]; } }, fam: { cortejo, parto, amamantar, enNido }, A, W, foods, cam, orbit, drop, FOODS, renderer, scene, step, setClock: h => clock = h, setSpeed: v => speed = v, getClock: () => clock, set: (a, g) => { a.act = g; }, acts: { eat, drink, sleep, groom, wheel: runWheel, rear } };
 }
 
 // ---------- comida ----------
@@ -336,7 +338,7 @@ const DIA = 60, VITAL = .045, MOT = { 0: 0, 1: 1, 2: 1.4, 4: 2.2 };
 function step(real) {
   const mot = MOT[speed]; if (!mot || !(real > 0)) return; const h = real * speed * 24 / DIA; clock = (clock + h) % 24; day = W.sky(clock); const total = real * mot, N = Math.ceil(total / .025), dt = total / N, hv = total * VITAL; scene.updateMatrixWorld(); cam.updateMatrixWorld(); sv.copy(W.sun.position).normalize().transformDirection(cam.matrixWorldInverse);
   for (let i = 0; i < N; i++) { physFood(dt); if (horm.n || horm.cria.length) horm.paso(dt); if (horm.restos.length) horm.cadaveres(dt, h / N); if (esco.n || esco.mudas.length) esco.paso(dt, h / N, hv / N);
-    mentes.paso(dt, h / N); fuga.paso(dt, h / N);
+    mentes.paso(dt, h / N); fuga.paso(dt, h / N); colmena.paso(dt);
     for (const a of list()) {
       if (a.sw < .75 * a.rival.sw && (a.kind === 'raton' || a.rival.gh > 1.2) && !a.asleep && !a.free && a.stress < .3 && a.n.salud > 6 && !a.act?.fl && a.rival.speed > 2 && dist(a.pos, a.rival.pos) < 1.3 + .6 * a.rival.sw && rnd(0, 1) < dt * 5 * (1 - a.trust / 110)) { const g = flee(a); g.fl = 1; interrupt(a, g); }
       if (esco.n) { const g = esco.alarma(a, dt); if (g) interrupt(a, g); }

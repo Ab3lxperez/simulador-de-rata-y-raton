@@ -23,3 +23,6 @@ Novedades de la 1.3.0:
 
 Novedades de la 1.4.0:
 - Los animales inteligentes buscan una salida secreta, distinta en cada partida, y se escapan de noche.
+
+Novedades de la 1.5.0:
+- Las hormigas inteligentes enseñan a las demás y, cuando son bastantes, cazan juntas a depredadores mayores.

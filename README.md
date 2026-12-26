@@ -49,7 +49,7 @@ Los cadáveres gigantes atraen más moscas y larvas y tardan algo más en deshac
 La vacuna azul da a cualquier animal, hormiga o escolopendra una inteligencia casi humana en unos 40 segundos (`mentes.js`). Se ve lo que piensan en globos, y además:
 
 - **Ratas y ratones:** conversan, dan clase a los que no están vacunados, escriben en el serrín, construyen una cabaña palo a palo, ordenan una despensa, llevan comida al que pasa hambre, curan heridas y entierran a sus muertos. Ante un peligro dan la alarma y se refugian o contraatacan juntos. Ya no inician peleas, y dominan casi toda la locura de la hormona. Las crías heredan parte.
-- **Hormigas:** la lista escribe, y las obreras forman palabras a sus órdenes. Mientras viva, no hay guerra entre hormigas.
+- **Hormigas:** la lista escribe, y las obreras forman palabras a sus órdenes. También enseña a otra, antena con antena, y esa a la siguiente (`colmena.js`). Con doce listas comprenden su fuerza y cazan con plan: calculan cuántas hacen falta, rodean a la presa y atacan a la vez. Si son pocas, esperan y siguen enseñando. Prefieren a los depredadores, y no cazan ratas ni ratones cuando quedan tres o menos.
 - **Escolopendras:** cazan solo por hambre, escriben y esquivan mejor.
 
 ### La fuga
